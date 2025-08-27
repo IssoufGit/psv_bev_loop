@@ -1491,10 +1491,13 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
 }
 
 //----------------------------------------------------
-// Use the HBST method to find the loop.
-// IMPORTANT NOTICE: The use of HBST was inspired from the implementation done by the authors of the article
-// "Effectively Detecting Loop Closures using Point Cloud Density Maps." by Gupta et al. All credits go to the
-// authors.
+// Use the HBST method to find the loop candidates. The descriptors are still from our surface variation BEV
+// projections. After finding the loop candidates using the HBST method, we still need to refine the loop
+// candidates using our geometric verification approach.
+//
+// IMPORTANT NOTICE: The use of HBST was inspired from
+// the implementation done by the authors of the article "Effectively Detecting Loop Closures using Point
+// Cloud Density Maps." by Gupta et al. All credits go to the authors.
 void PSV_BEV_LOOP::loop_closing_hbst(const int id,
                                      const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
                                      std::array<cv::Mat, NUM_LAYERS>& descIn,
