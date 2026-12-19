@@ -140,7 +140,8 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
    that is a reflection, not a rotation, and the sign of the last column of `V` is flipped.
 4. A layer is trusted if it has more than `ransac_min_inliers` (20) inliers. At least two
    layers must be trusted. Their transforms must also agree within `layer_angle_tol_deg`
-   (10°) in yaw and `layer_dist_tol` (1.5 m) in translation. Different height layers see
+   (9.74° = 0.17 rad, the paper's theta_th) in yaw and `layer_dist_tol` (1.25 m, the paper's
+   d_th) in translation. Different height layers see
    different structures (ground, trunks, crowns), so their agreement is strong evidence of
    a real match.
 5. The candidate's **inliers** are the sum over the agreeing layers. `detections.csv` also

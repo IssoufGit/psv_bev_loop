@@ -2,33 +2,38 @@
 ---
 # Parameters for psv_extract and psv_eval.
 #
-# The defaults are the settings of the paper evaluation on MulRan. Keys you leave out keep
-# their default value; misspelled keys are reported as errors. Every output folder gets a
-# copy of the parameters actually used (config.yaml).
+# The defaults are the parameters of the paper (PSV-LCD, IFAC AGRICONTROL 2025, Sec. 4); the
+# paper's symbol is given next to each of them. Keys you leave out keep their default value;
+# misspelled keys are reported as errors. Every output folder gets a copy of the parameters
+# actually used (config.yaml).
 #
 # The first two sections mirror `Config` in include/psv_bev_loop.hpp. Use the same values
 # in your SLAM system, otherwise its BEV images will not match the vocabulary.
 
 bev:
-  # Pixel size of the bird's-eye-view (BEV) image [m].
+  # Pixel size of the bird's-eye-view (BEV) image [m]. Paper: r_f = 0.3 m.
   grid_step: 0.30
   # Points with |x| or |y| larger than this are ignored [m]. Together with grid_step this
   # sets the image size: 2 * max_range / grid_step pixels per side (667 with the defaults).
   max_range: 100.0
   # Thickness of each of the 3 height layers [m]. In every coarse cell, layers are stacked
-  # upward from the lowest point zmin: [zmin, zmin+h0), [zmin+h0, zmin+h0+h1), ...
+  # upward from the lowest point zmin: [zmin, zmin+h1), [zmin+h1, zmin+h1+h2), ...
+  # Paper: h1 = 0.5 m, h2 = 1.0 m, h3 = 1.0 m.
   layer_heights: [0.5, 1.0, 1.0]
-  # Size of the coarse cells used to find the local ground height zmin [m].
+  # Size of the coarse cells used to find the local ground height zmin [m]. Paper: r_c = 1.5 m.
   layer_coarse_step: 1.5
 
 verification:
-  # A layer is trusted when its RANSAC pose has more inliers than this.
+  # A layer is trusted when its RANSAC pose has more inliers than this. This is the paper's
+  # tau; its Table 1 uses tau = 2, its Fig. 3-4 sweep it. 20 is the default of the header.
   ransac_min_inliers: 20
   # RANSAC inlier distance between matched keypoints, in metres on the ground.
   ransac_inlier_dist: 1.5
-  # The poses estimated from different layers must agree within these tolerances.
-  layer_angle_tol_deg: 10.0
-  layer_dist_tol: 1.5
+  # The poses estimated from different layers must agree within these tolerances: yaw
+  # difference [deg] (paper: theta_th = 0.17 rad = 9.74 deg) and translation difference [m]
+  # (paper: d_th = 1.25 m). The header's own defaults are 10 deg and 1.5 m.
+  layer_angle_tol_deg: 9.74
+  layer_dist_tol: 1.25
   # Maximum Hamming distance for descriptor matches in the HBST tree (backend hbst only).
   hbst_hamming_threshold: 50
 

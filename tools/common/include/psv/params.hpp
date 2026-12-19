@@ -25,8 +25,8 @@ struct BevParams {
 struct VerificationParams {
     int ransac_min_inliers = 20;     // a layer needs more inliers than this (Config::ransacNumInliers)
     float ransac_inlier_dist = 1.5f; // [m] RANSAC inlier distance (Config::inlierDistThSq = d^2)
-    float layer_angle_tol_deg = 10.0f; // [deg] max yaw difference between layer poses (Config::angleTh)
-    float layer_dist_tol = 1.5f;     // [m] max translation difference between layer poses (Config::distTh)
+    float layer_angle_tol_deg = 9.74f; // [deg] max yaw difference between layer poses (Config::angleTh); paper theta_th = 0.17 rad
+    float layer_dist_tol = 1.25f;     // [m] max translation difference between layer poses (Config::distTh); paper d_th
     int hbst_hamming_threshold = 50; // max Hamming distance for HBST matches
 };
 
