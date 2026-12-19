@@ -83,6 +83,9 @@ if(PSV_BUILD_TESTS)
     target_link_libraries(psv_params_check PRIVATE psv_tools_common)
     add_test(NAME params_check
              COMMAND psv_params_check ${CMAKE_CURRENT_SOURCE_DIR}/config/psv_config.yaml)
+    add_executable(psv_scan_source_check tests/scan_source_check.cpp)
+    target_link_libraries(psv_scan_source_check PRIVATE psv_tools_common)
+    add_test(NAME scan_source_check COMMAND psv_scan_source_check)
   endif()
 endif()
 
