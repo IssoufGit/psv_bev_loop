@@ -84,6 +84,8 @@ void validateParams(const Params& p) {
         fail("verification.ransac_min_inliers must be >= 0");
     if (p.verification.hbst_hamming_threshold < 0 || p.verification.hbst_hamming_threshold > 256)
         fail("verification.hbst_hamming_threshold must be in [0, 256]");
+    if (p.verification.ransac_iterations < 1 || p.verification.ransac_iterations > 100000)
+        fail("verification.ransac_iterations must be in [1, 100000]");
     if (p.keyframes.scan_spacing < 0.0)
         fail("keyframes.scan_spacing must be >= 0");
     if (p.keyframes.scans_per_keyframe < 1)
@@ -129,12 +131,13 @@ Params loadParams(const std::string& path) {
     const cv::FileNode ver = fs["verification"];
     checkKeys(ver, "verification",
               {"ransac_min_inliers", "ransac_inlier_dist", "layer_angle_tol_deg", "layer_dist_tol",
-               "hbst_hamming_threshold", "prune_matches", "cross_check_matches"});
+               "hbst_hamming_threshold", "prune_matches", "cross_check_matches", "ransac_iterations"});
     read(ver, "ransac_min_inliers", p.verification.ransac_min_inliers);
     read(ver, "ransac_inlier_dist", p.verification.ransac_inlier_dist);
     read(ver, "layer_angle_tol_deg", p.verification.layer_angle_tol_deg);
     read(ver, "layer_dist_tol", p.verification.layer_dist_tol);
     read(ver, "hbst_hamming_threshold", p.verification.hbst_hamming_threshold);
+    read(ver, "ransac_iterations", p.verification.ransac_iterations);
     readBool(ver, "prune_matches", p.verification.prune_matches);
     readBool(ver, "cross_check_matches", p.verification.cross_check_matches);
 
@@ -177,6 +180,7 @@ void saveParams(const Params& p, const std::string& path) {
     out << "  layer_angle_tol_deg: " << p.verification.layer_angle_tol_deg << "\n";
     out << "  layer_dist_tol: " << p.verification.layer_dist_tol << "\n";
     out << "  hbst_hamming_threshold: " << p.verification.hbst_hamming_threshold << "\n";
+    out << "  ransac_iterations: " << p.verification.ransac_iterations << "\n";
     out << "  prune_matches: " << (p.verification.prune_matches ? "true" : "false") << "\n";
     out << "  cross_check_matches: " << (p.verification.cross_check_matches ? "true" : "false") << "\n";
     out << "keyframes:\n";

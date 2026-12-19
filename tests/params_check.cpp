@@ -27,6 +27,7 @@ bool same(const psv::Params& a, const psv::Params& b) {
            a.verification.hbst_hamming_threshold == b.verification.hbst_hamming_threshold &&
            a.verification.prune_matches == b.verification.prune_matches &&
            a.verification.cross_check_matches == b.verification.cross_check_matches &&
+           a.verification.ransac_iterations == b.verification.ransac_iterations &&
            a.bev.orb_features == b.bev.orb_features &&
            a.keyframes.scan_spacing == b.keyframes.scan_spacing &&
            a.keyframes.scans_per_keyframe == b.keyframes.scans_per_keyframe &&
@@ -79,6 +80,7 @@ int main(int argc, char** argv) {
     modified.verification.prune_matches = true;
     modified.verification.cross_check_matches = true;
     modified.bev.orb_features = 1000;
+    modified.verification.ransac_iterations = 49;
     psv::saveParams(modified, "params_check_roundtrip.yaml");
     check(same(modified, psv::loadParams("params_check_roundtrip.yaml")), "save/load round trip");
     std::remove("params_check_roundtrip.yaml");
@@ -89,6 +91,7 @@ int main(int argc, char** argv) {
     check(throws("bev:\n  grid_step: abc\n"), "non-numeric value is rejected");
     check(throws("verification:\n  prune_matches: maybe\n"), "non-boolean prune_matches is rejected");
     check(throws("bev:\n  orb_features: 0\n"), "orb_features < 1 is rejected");
+    check(throws("verification:\n  ransac_iterations: 0\n"), "ransac_iterations < 1 is rejected");
 
     std::cout << (failures == 0 ? "params_check: OK\n" : "params_check: FAILED\n");
     return failures == 0 ? 0 : 1;

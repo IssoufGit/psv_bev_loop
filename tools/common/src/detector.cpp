@@ -37,6 +37,7 @@ Config toHeaderConfig(const Params& p) {
     c.hamming_distance_threshold = p.verification.hbst_hamming_threshold;
     c.prune_matches = p.verification.prune_matches;
     c.cross_check_matches = p.verification.cross_check_matches;
+    c.ransac_iterations = p.verification.ransac_iterations;
     return c;
 }
 

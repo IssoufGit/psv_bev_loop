@@ -30,7 +30,8 @@ struct VerificationParams {
     float layer_dist_tol = 1.25f;     // [m] max translation difference between layer poses (Config::distTh); paper d_th
     int hbst_hamming_threshold = 50; // max Hamming distance for HBST matches
     bool prune_matches = false;
-    bool cross_check_matches = false; // mutual nearest-neighbour matches only (Config::cross_check_matches)      // keep only matches with distance <= (d_min+d_max)/2 (Config::prune_matches)
+    bool cross_check_matches = false; // mutual nearest-neighbour matches only (Config::cross_check_matches)
+    int ransac_iterations = 210;      // RANSAC iterations per layer (Config::ransac_iterations)      // keep only matches with distance <= (d_min+d_max)/2 (Config::prune_matches)
 };
 
 // How consecutive scans are merged into one keyframe (a local map).

@@ -35,6 +35,10 @@ verification:
   ransac_min_inliers: 20
   # RANSAC inlier distance between matched keypoints, in metres on the ground.
   ransac_inlier_dist: 1.5
+  # RANSAC iterations per layer. Each fits a transform to 2 random matches; if a fraction w of
+  # the matches is correct, N iterations find a correct pair with probability 1 - (1 - w^2)^N,
+  # which is >= 0.99 for w >= 0.15 with N = 210 (docs/evaluation.md, section 7).
+  ransac_iterations: 210
   # The poses estimated from different layers must agree within these tolerances: yaw
   # difference [deg] (paper: theta_th = 0.17 rad = 9.74 deg) and translation difference [m]
   # (paper: d_th = 1.25 m). The header's own defaults are 10 deg and 1.5 m.
