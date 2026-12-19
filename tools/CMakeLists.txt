@@ -75,3 +75,5 @@ function(psv_add_tool name source)
 endfunction()
 
 psv_add_tool(psv_extract extract/psv_extract.cpp)
+psv_add_tool(psv_train_vocab vocab/psv_train_vocab.cpp)
+target_link_libraries(psv_train_vocab PRIVATE psv_dbow3)

@@ -39,6 +39,19 @@ pip install rosbags numpy
 python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/DCC01_bag data/DCC01
 ```
 
+### 2. Train a vocabulary (optional): `psv_train_vocab`
+DBoW3 needs a vocabulary of "visual words" to search for loop candidates. `vocab/sv_vocab.dbow`
+(1000 words) is shipped and used by default. It was trained on MulRan DCC01 and a forest
+trajectory, the training data described in the paper (see `vocab/sv_vocab.yaml`). You can
+also train one from the features of one or more extracted sequences. Do not use the sequences
+you evaluate on:
+```
+build/tools/psv_train_vocab --features work/Riverside02 work/KAIST03 --out vocab/my_vocab.dbow
+```
+The tool also writes `vocab/my_vocab.yaml`, which records the training data, the number of words
+and the BEV parameters the vocabulary was trained with. Use the vocabulary with the same
+parameters.
+
 ## Usage
 ### Evaluation
 Go to your workspace where the evaluation codes are built and run the following command:
