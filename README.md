@@ -19,6 +19,26 @@ You need to link the DBoW3 library and srrg_hbst to your project. Check the prov
 
 If you want to run the evaluation, I recommend cloning the repository and building the ROS2 package.
 
+## Command-line tools
+The tools are built with CMake (`cmake -S . -B build && cmake --build build`). All parameters
+live in one file, `config/psv_config.yaml`. Input and output formats are described in
+[docs/file_formats.md](docs/file_formats.md).
+
+### 1. Extract keyframe features: `psv_extract`
+This reads a sequence of LiDAR scans and their poses, merges consecutive scans into keyframes
+(local maps), and saves the BEV images' ORB features of each keyframe.
+```
+build/tools/psv_extract --dataset generic --input data/DCC01 --out work/DCC01 \
+    --config config/psv_config.yaml [--save-bev]
+```
+`--dataset` is `generic` (a `poses.csv` and a `clouds/` folder), `oxford-forest`, or
+`mulran-bag` (only when built with ROS 2). To use a MulRan ROS 2 bag without ROS, convert it
+first:
+```
+pip install rosbags numpy
+python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/DCC01_bag data/DCC01
+```
+
 ## Usage
 ### Evaluation
 Go to your workspace where the evaluation codes are built and run the following command:

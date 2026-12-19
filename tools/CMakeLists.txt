@@ -1,5 +1,14 @@
+# Version string recorded in every output folder (git commit at configure time).
+execute_process(COMMAND git describe --always --dirty --tags
+                WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                OUTPUT_VARIABLE PSV_GIT_DESCRIBE OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT PSV_GIT_DESCRIBE)
+  set(PSV_GIT_DESCRIBE "unknown")
+endif()
+
 # Shared code of the command-line tools.
 add_library(psv_tools_common STATIC
+  common/src/cli.cpp
   common/src/params.cpp
   common/src/scan_source.cpp
   common/src/keyframe_builder.cpp
@@ -11,7 +20,8 @@ target_include_directories(psv_tools_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/c
 target_link_libraries(psv_tools_common
   PUBLIC opencv_core opencv_imgcodecs ${PCL_LIBRARIES} Eigen3::Eigen
   PRIVATE psv_bev_loop::psv_bev_loop)
-target_compile_definitions(psv_tools_common PUBLIC ${PCL_DEFINITIONS})
+target_compile_definitions(psv_tools_common PUBLIC ${PCL_DEFINITIONS}
+  PRIVATE PSV_TOOLS_VERSION="${PROJECT_VERSION}-${PSV_GIT_DESCRIBE}")
 if(NOT MSVC)
   target_compile_options(psv_tools_common PRIVATE -Wall -Wextra)
 endif()
@@ -51,3 +61,17 @@ if(PSV_WITH_ROS2)
   endif()
 endif()
 message(STATUS "psv_bev_loop: mulran-bag loader (ROS 2) = ${PSV_ROS2_FOUND}")
+
+# ---------------------------------------------------------------------------
+# Command-line tools
+# ---------------------------------------------------------------------------
+function(psv_add_tool name source)
+  add_executable(${name} ${source})
+  target_link_libraries(${name} PRIVATE psv_tools_common)
+  if(NOT MSVC)
+    target_compile_options(${name} PRIVATE -Wall -Wextra)
+  endif()
+  install(TARGETS ${name} RUNTIME DESTINATION bin)
+endfunction()
+
+psv_add_tool(psv_extract extract/psv_extract.cpp)

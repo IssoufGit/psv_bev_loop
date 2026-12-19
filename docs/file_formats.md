@@ -39,3 +39,41 @@ The same format, with different names: `<sequence>/slam_poses.csv` and
 A ROS 2 bag of a MulRan sequence with `sensor_msgs/PointCloud2` on `/os1_points` and
 `geometry_msgs/PoseStamped` ground truth on `/gt`. Without ROS 2, convert the bag to the
 `generic` format with `scripts/mulran_bag_to_folder.py`.
+
+## `psv_extract` output (an "extracted sequence")
+```
+<out>/
+  keyframes.csv          one line per keyframe
+  features/kf_000000.yml.gz, kf_000001.yml.gz, ...
+  bev/kf_000000_l0.png ...   (only with --save-bev)
+  config.yaml            the parameters used (same format as config/psv_config.yaml)
+  extract_info.yaml      dataset, input path, scan and keyframe counts, tool version, date
+```
+`keyframes.csv`:
+```
+kf_id,timestamp,x,y,z,qx,qy,qz,qw,first_scan,median_scan,last_scan
+0,1564718970.299,12.105,-0.512,0.031,0.0012,-0.0008,0.0103,0.9999,0,53,98
+```
+- `kf_id`: 0, 1, 2, ... in creation order. psv_eval uses these ids everywhere.
+- `x..qw`: pose of the reference (median) scan. The local map is centred on its position.
+- `first_scan, median_scan, last_scan`: scan indices (positions in the input sequence)
+  covered by the keyframe.
+
+`features/kf_<id>.yml.gz` (OpenCV `FileStorage`, gzip-compressed YAML), with these nodes for
+each layer l = 0, 1, 2:
+- `keypoints_l<l>`: ORB keypoints in BEV pixel coordinates (column, row).
+- `descriptors_l<l>`: N x 32 `uint8` matrix, one 256-bit ORB descriptor per keypoint.
+
+To read one in Python:
+```python
+import cv2
+fs = cv2.FileStorage("features/kf_000000.yml.gz", cv2.FILE_STORAGE_READ)
+desc0 = fs.getNode("descriptors_l0").mat()      # (N, 32) uint8
+```
+BEV pixels map to the ground as follows. Write s = `grid_step` and R = `max_range`. Coordinates
+are in the keyframe's local frame, whose origin is the reference scan position and whose axes are
+aligned with the world frame. Pixel (column c, row r) collects the points with
+`c*s - R <= x < (c+1)*s - R` and `R - (r+1)*s < y <= R - r*s`. So x grows to the right and y
+grows upward in the image. Geometric verification uses the cell centre
+`(x, y) = (c*s - R + s/2, R - r*s - s/2)`.
+`bev/*.png` are the 8-bit surface-variation images ORB runs on, saved losslessly.
