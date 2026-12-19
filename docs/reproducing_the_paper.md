@@ -1,0 +1,94 @@
+# Running the paper's evaluation
+
+This page shows how to run the loop closure evaluation of the IFAC AGRICONTROL 2025 paper
+(PSV-LCD) on MulRan Riverside02 with the tools, and how the result compares with the paper's
+figures.
+
+## 1. Run it
+
+Build the tools (README, "Installation"), get the MulRan Riverside02 ROS 2 bag, then:
+
+```bash
+python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
+build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02 \
+    --config config/paper_agricontrol2025.yaml
+build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
+    --backend dbow --out results/Riverside02_paper_dbow
+build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
+    --backend hbst --out results/Riverside02_paper_hbst
+python3 scripts/plot_pr.py results/Riverside02_paper_dbow results/Riverside02_paper_hbst \
+    --labels BoW HBST --out results/Riverside02_paper.png
+```
+
+`psv_eval` uses `vocab/sv_vocab.dbow` by default and warns that it was trained on BEV images
+with other parameters (section 4).
+
+## 2. Results
+
+TP / FP / FN at four of the 50 thresholds. `Threshold` is the minimum number of inliers
+summed over the agreeing layers, as in the paper's figures. The ranges for this repository
+are over five runs.
+
+| Threshold | BoW, paper | BoW, this repo | HBST, paper | HBST, this repo |
+|---|---|---|---|---|
+| 6 | 127 / 41 / 27 | 120-126 / 54-68 / 25-30 | 132 / 27 / 33 | 121-125 / 29-36 / 38-44 |
+| 102 | 117 / 2 / 48 | 108-114 / 5-7 / 54-61 | 125 / 3 / 45 | 111-118 / 3-6 / 51-58 |
+| 204 | 109 / 0 / 57 | 77-84 / 0 / 85-92 | 118 / 0 / 53 | 82-85 / 0 / 84-87 |
+| 300 | 86 / 0 / 80 | 51-55 / 0 / 114-118 | 99 / 0 / 72 | 50-57 / 0 / 112-119 |
+
+| | max F1 | recall at 100% precision |
+|---|---|---|
+| BoW, paper | 0.84 | 0.68 |
+| BoW, this repo | 0.78-0.80 | 0.60-0.63 |
+| HBST, paper | 0.84 | 0.71 |
+| HBST, this repo | 0.80-0.83 | 0.60-0.65 |
+
+Counts change by a few detections from run to run, because RANSAC is randomly seeded
+(docs/evaluation.md, section 8). The tools are a cleaned-up implementation of the code used
+for the paper, so their numbers are close to the paper's but not identical.
+
+*Threshold 6 is the operating point of Table 1.* Table 1 uses tau = 2, where tau is the
+per-layer minimum (`ransac_min_inliers`). A layer counts only if it has more than tau
+inliers, so at least 3 when tau = 2. A detection needs at least two agreeing layers, so its
+summed inliers are at least 2 x 3 = 6. A threshold of 6 therefore keeps every detection that
+tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77,
+133. This repository gives BoW 0.64-0.70, 0.80-0.83, TP 120-126 and HBST 0.77-0.81,
+0.73-0.76, TP 121-125.
+
+## 3. Settings
+
+`config/paper_agricontrol2025.yaml` holds the settings.
+
+The paper (Section 4) states these parameters; their config keys:
+
+| Paper | Meaning | Value | Config key |
+|---|---|---|---|
+| r_f | BEV pixel size | 0.3 m | `bev.grid_step` |
+| r_c | coarse cell for the local ground height | 1.5 m | `bev.layer_coarse_step` |
+| h1, h2, h3 | layer thicknesses | 0.5, 1.0, 1.0 m | `bev.layer_heights` |
+| theta_th | yaw agreement between layers | 0.17 rad = 9.74° | `verification.layer_angle_tol_deg` |
+| d_th | translation agreement between layers | 1.25 m | `verification.layer_dist_tol` |
+| tau | per-layer RANSAC inlier minimum (Table 1) | 2 | `verification.ransac_min_inliers` |
+| n | scans per local map | 25 | `keyframes.scans_per_keyframe` |
+| l | distance threshold for a true loop | 25 m | `evaluation.distance_threshold` |
+
+For the settings the paper does not state, it uses:
+
+- 500 ORB features per layer (`bev.orb_features`).
+- Every nearest-neighbour ORB match goes to RANSAC: no pruning (`prune_matches: false`) and
+  no mutual-match filter (`cross_check_matches: false`). docs/evaluation.md (section 7)
+  describes and measures both options.
+- RANSAC inlier distance 1.5 m and range 100 m.
+- Local maps of 25 scans, 1 m apart, with 12 scans shared between consecutive maps;
+  exclusion window 5; a detection is a true loop within 25 m; thresholds 6 to 300 in 50
+  steps.
+- Vocabulary `vocab/sv_vocab.dbow`, trained on MulRan DCC01 and a forest trajectory, as the
+  paper describes. HBST does not use a vocabulary.
+
+## 4. The vocabulary's BEV parameters
+
+The vocabulary was trained on BEV images made with grid 0.25 m, range 50 m, layers
+0.5/1.5/2.5 m and coarse step 2.0 m. The evaluation uses the paper's 0.30 m, 100 m,
+0.5/1.0/1.0 m and 1.5 m. The paper's results were obtained with this combination, so the
+paper config keeps it, and `psv_eval` warns about it. For new work, train a vocabulary on
+features extracted with the configuration you evaluate with (README, step 2).
