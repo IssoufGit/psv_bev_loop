@@ -8,8 +8,14 @@ endif()
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(PSV_BUILD_TOOLS "Build the command-line tools (extract, train, evaluate)" ON)
-option(PSV_BUILD_TESTS "Build small compile/unit checks" ON)
+# Tools and checks are built by default only when this is the top-level project, not when a
+# SLAM system adds it with add_subdirectory() to use the detector.
+set(_psv_top_level OFF)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+  set(_psv_top_level ON)
+endif()
+option(PSV_BUILD_TOOLS "Build the command-line tools (extract, train, evaluate)" ${_psv_top_level})
+option(PSV_BUILD_TESTS "Build small compile/unit checks" ${_psv_top_level})
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
