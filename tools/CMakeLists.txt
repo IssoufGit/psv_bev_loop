@@ -14,12 +14,13 @@ add_library(psv_tools_common STATIC
   common/src/keyframe_builder.cpp
   common/src/feature_io.cpp
   common/src/detector.cpp   # the only file that includes psv_bev_loop.hpp
+  common/src/detection.cpp
 )
 target_include_directories(psv_tools_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common/include
                                                    ${PCL_INCLUDE_DIRS})
 target_link_libraries(psv_tools_common
   PUBLIC opencv_core opencv_imgcodecs ${PCL_LIBRARIES} Eigen3::Eigen
-  PRIVATE psv_bev_loop::psv_bev_loop)
+  PRIVATE psv_bev_loop::psv_bev_loop OpenMP::OpenMP_CXX)
 target_compile_definitions(psv_tools_common PUBLIC ${PCL_DEFINITIONS}
   PRIVATE PSV_TOOLS_VERSION="${PROJECT_VERSION}-${PSV_GIT_DESCRIBE}")
 if(NOT MSVC)
@@ -77,3 +78,4 @@ endfunction()
 psv_add_tool(psv_extract extract/psv_extract.cpp)
 psv_add_tool(psv_train_vocab vocab/psv_train_vocab.cpp)
 target_link_libraries(psv_train_vocab PRIVATE psv_dbow3)
+psv_add_tool(psv_eval eval/psv_eval.cpp)
