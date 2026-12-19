@@ -1,0 +1,72 @@
+cmake_minimum_required(VERSION 3.16)
+project(psv_bev_loop VERSION 0.1.0 LANGUAGES C CXX)
+
+# ---------------------------------------------------------------------------
+# Options
+# ---------------------------------------------------------------------------
+option(PSV_BUILD_TOOLS "Build the command-line tools (extract, train, evaluate)" ON)
+option(PSV_BUILD_TESTS "Build small compile/unit checks" ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+set(CMAKE_CXX_STANDARD 17)          # the header uses structured bindings
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # needed later for the Python module
+
+# ---------------------------------------------------------------------------
+# Dependencies of the header-only loop closure (include/psv_bev_loop.hpp)
+# ---------------------------------------------------------------------------
+find_package(OpenCV REQUIRED COMPONENTS core imgproc features2d highgui imgcodecs)
+find_package(PCL REQUIRED COMPONENTS common io)
+find_package(Eigen3 REQUIRED)
+find_package(Boost REQUIRED)        # header-only use (boost::optional)
+find_package(OpenMP REQUIRED)       # the header calls omp_get_thread_num()
+
+# ---------------------------------------------------------------------------
+# Vendored third-party code (see thirdparty/README.md)
+# ---------------------------------------------------------------------------
+file(GLOB PSV_DBOW3_SOURCES
+  ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src/*.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src/*.c)
+add_library(psv_dbow3 STATIC ${PSV_DBOW3_SOURCES})
+target_include_directories(psv_dbow3 PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src>)
+target_link_libraries(psv_dbow3 PUBLIC opencv_core opencv_features2d)
+if(NOT MSVC)
+  target_compile_options(psv_dbow3 PRIVATE -w)   # third-party code: silence warnings
+endif()
+
+add_library(psv_hbst INTERFACE)
+target_include_directories(psv_hbst INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/srrg_hbst>)
+target_compile_definitions(psv_hbst INTERFACE SRRG_HBST_HAS_EIGEN SRRG_HBST_HAS_OPENCV SRRG_MERGE_DESCRIPTORS)
+
+# ---------------------------------------------------------------------------
+# psv_bev_loop::psv_bev_loop  — everything needed to include psv_bev_loop.hpp
+#
+# NOTE: psv_bev_loop.hpp defines non-inline member functions, so it must be
+# included in exactly ONE translation unit per binary.
+# ---------------------------------------------------------------------------
+add_library(psv_bev_loop INTERFACE)
+add_library(psv_bev_loop::psv_bev_loop ALIAS psv_bev_loop)
+target_include_directories(psv_bev_loop INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  ${PCL_INCLUDE_DIRS})
+target_link_libraries(psv_bev_loop INTERFACE
+  psv_dbow3 psv_hbst
+  ${OpenCV_LIBS} ${PCL_LIBRARIES}
+  Eigen3::Eigen Boost::boost OpenMP::OpenMP_CXX)
+target_compile_definitions(psv_bev_loop INTERFACE ${PCL_DEFINITIONS})
+
+# ---------------------------------------------------------------------------
+# Tools and checks
+# ---------------------------------------------------------------------------
+if(PSV_BUILD_TESTS)
+  add_executable(psv_header_check tests/header_check.cpp)
+  target_link_libraries(psv_header_check PRIVATE psv_bev_loop::psv_bev_loop)
+endif()
+
+message(STATUS "psv_bev_loop: tools=${PSV_BUILD_TOOLS} tests=${PSV_BUILD_TESTS}")
