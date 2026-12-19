@@ -1,0 +1,10 @@
+%YAML 1.0
+---
+tool: psv_eval
+version: "0.1.0-14eb2c0"
+date: "2026-12-20T00:57:33"
+features: "work/Riverside02"
+backend: hbst
+keyframes: 373
+detections: 182
+seconds: 10.5693

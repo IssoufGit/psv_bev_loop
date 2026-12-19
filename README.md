@@ -95,6 +95,8 @@ To score the same detections with another distance threshold, without detecting 
 build/tools/psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01_dbow/d10
 ```
 [docs/evaluation.md](docs/evaluation.md) defines every number and explains how they are derived.
+[examples/sample_run/](examples/sample_run/) holds the output of one run per backend on MulRan
+Riverside02, with a description of each file.
 [docs/reproducing_the_paper.md](docs/reproducing_the_paper.md) shows how to rerun the paper's
 evaluation with `config/paper_agricontrol2025.yaml` and compares the result with the paper.
 

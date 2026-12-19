@@ -1,0 +1,18 @@
+%YAML 1.0
+---
+backend: hbst
+keyframes: 373
+queries_with_revisit: 169   # ground-truth positives
+detections: 182   # queries with a verified candidate (before thresholds)
+max_f1: 0.832787
+max_f1_inlier_threshold: 96
+recall_at_100_precision: 0.692308
+average_precision: 0.802337
+scoring:
+  distance_threshold_m: 25
+  exclusion_window: 5
+  inlier_thresholds: {min: 6, max: 300, count: 50}
+timing_ms:   # per query keyframe
+  search: {mean: 20.4467, median: 19.4934, p95: 33.2742, max: 39.7475}
+  verification: {mean: 7.86391, median: 6.35054, p95: 22.6805, max: 25.9894}
+  total: {mean: 28.3106, median: 28.0132, p95: 49.2267, max: 59.876}
