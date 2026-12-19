@@ -31,17 +31,17 @@ are over five runs.
 
 | Threshold | BoW, paper | BoW, this repo | HBST, paper | HBST, this repo |
 |---|---|---|---|---|
-| 6 | 127 / 41 / 27 | 120-126 / 54-68 / 25-30 | 132 / 27 / 33 | 121-125 / 29-36 / 38-44 |
-| 102 | 117 / 2 / 48 | 108-114 / 5-7 / 54-61 | 125 / 3 / 45 | 111-118 / 3-6 / 51-58 |
-| 204 | 109 / 0 / 57 | 77-84 / 0 / 85-92 | 118 / 0 / 53 | 82-85 / 0 / 84-87 |
-| 300 | 86 / 0 / 80 | 51-55 / 0 / 114-118 | 99 / 0 / 72 | 50-57 / 0 / 112-119 |
+| 6 | 127 / 41 / 27 | 132-136 / 80-92 / 14-19 | 132 / 27 / 33 | 130-134 / 47-58 / 28-32 |
+| 102 | 117 / 2 / 48 | 122-125 / 12-14 / 40-45 | 125 / 3 / 45 | 125-128 / 10-12 / 40-42 |
+| 204 | 109 / 0 / 57 | 91-94 / 0 / 75-78 | 118 / 0 / 53 | 94-97 / 0 / 72-75 |
+| 300 | 86 / 0 / 80 | 61-62 / 0 / 107-108 | 99 / 0 / 72 | 59-62 / 0 / 107-110 |
 
 | | max F1 | recall at 100% precision |
 |---|---|---|
 | BoW, paper | 0.84 | 0.68 |
-| BoW, this repo | 0.78-0.80 | 0.60-0.63 |
+| BoW, this repo | 0.82-0.83 | 0.65-0.67 |
 | HBST, paper | 0.84 | 0.71 |
-| HBST, this repo | 0.80-0.83 | 0.60-0.65 |
+| HBST, this repo | 0.83-0.85 | 0.69-0.73 |
 
 Counts change by a few detections from run to run, because RANSAC is randomly seeded
 (docs/evaluation.md, section 8). The tools are a cleaned-up implementation of the code used
@@ -52,8 +52,8 @@ per-layer minimum (`ransac_min_inliers`). A layer counts only if it has more tha
 inliers, so at least 3 when tau = 2. A detection needs at least two agreeing layers, so its
 summed inliers are at least 2 x 3 = 6. A threshold of 6 therefore keeps every detection that
 tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77,
-133. This repository gives BoW 0.64-0.70, 0.80-0.83, TP 120-126 and HBST 0.77-0.81,
-0.73-0.76, TP 121-125.
+133. This repository gives BoW 0.59-0.63, 0.87-0.90, TP 132-136 and HBST 0.69-0.74,
+0.80-0.82, TP 130-134.
 
 ## 3. Settings
 
@@ -78,7 +78,8 @@ For the settings the paper does not state, it uses:
 - Every nearest-neighbour ORB match goes to RANSAC: no pruning (`prune_matches: false`) and
   no mutual-match filter (`cross_check_matches: false`). docs/evaluation.md (section 7)
   describes and measures both options.
-- RANSAC inlier distance 1.5 m and range 100 m.
+- RANSAC with 210 iterations per layer (`ransac_iterations`) and a 1.5 m inlier distance;
+  range 100 m.
 - Local maps of 25 scans, 1 m apart, with 12 scans shared between consecutive maps;
   exclusion window 5; a detection is a true loop within 25 m; thresholds 6 to 300 in 50
   steps.

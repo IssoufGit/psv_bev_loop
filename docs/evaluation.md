@@ -132,7 +132,8 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
 2. Matched keypoints are converted from pixels to metres in their keyframe's local frame
    (see docs/file_formats.md): `a_i` in the query map, `b_i` in the candidate map.
 3. RANSAC estimates the 2D rigid transform `b ≈ R a + t` (rotation `R` by the yaw angle,
-   translation `t`). It repeatedly fits two random matches. The best fit is the one with
+   translation `t`). It fits two random matches, `ransac_iterations` times (210). The best
+   fit is the one with
    the most matches satisfying `||R a_i + t - b_i|| < ransac_inlier_dist` (1.5 m). Those
    matches are the layer's inliers.
 
@@ -154,42 +155,56 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
    reports the estimated transform (`dx`, `dy`, `yaw_deg`). The local maps keep world-aligned
    axes, so for a true loop `dx, dy` is close to `p_q - p_j` and `yaw_deg` is close to 0.
 
-### Matching options and feature count, measured
+### RANSAC iterations, matching options and feature count, measured
 
 MulRan Riverside02 (373 keyframes, 169 revisits), paper parameters with
-`ransac_min_inliers: 2` (the paper's Table 1), the paper's vocabulary. Ranges are over 4 runs
-(5 for 500 features with cross-check; see section 8); single values are one run. Time is the mean per query keyframe on an Apple
-laptop CPU.
+`ransac_min_inliers: 2` (the paper's Table 1), the default vocabulary. Ranges are over 4 or 5
+runs (see section 8); single values are one run. Time is the mean per query keyframe on an
+Apple laptop CPU.
 
-| backend | `orb_features` | `cross_check_matches` | max F1 | recall at 100% precision | AP | ms/query |
-|---|---|---|---|---|---|---|
-| dbow | 500 | false (paper) | 0.79-0.81 | 0.57-0.63 | 0.76-0.79 | 84 |
-| dbow | 500 | true | 0.83-0.84 | 0.69-0.72 | 0.83-0.87 | 171 |
-| dbow | 1000 | false | 0.77 | 0.56 | 0.74 | 241 |
-| dbow | 1000 | true | 0.83 | 0.65 | 0.84 | 490 |
-| hbst | 500 | false (paper) | 0.80-0.81 | 0.65-0.66 | 0.73-0.75 | 23 |
-| hbst | 500 | true | 0.84-0.86 | 0.70-0.74 | 0.78-0.82 | 26 |
-| hbst | 1000 | false | 0.78 | 0.60 | 0.75 | 47 |
-| hbst | 1000 | true | 0.83 | 0.70 | 0.81 | 57 |
+| backend | `ransac_iterations` | `orb_features` | `cross_check_matches` | max F1 | recall at 100% precision | AP | ms/query |
+|---|---|---|---|---|---|---|---|
+| dbow | 49 | 500 | false | 0.79-0.81 | 0.57-0.63 | 0.76-0.79 | 84 |
+| dbow | 49 | 500 | true | 0.83-0.84 | 0.69-0.72 | 0.83-0.87 | 171 |
+| dbow | 49 | 1000 | false | 0.77 | 0.56 | 0.74 | 241 |
+| dbow | 49 | 1000 | true | 0.83 | 0.65 | 0.84 | 490 |
+| dbow | **210** | 500 | false | 0.82-0.83 | 0.65-0.67 | 0.84-0.86 | 93 |
+| dbow | 210 | 500 | true | 0.84-0.85 | 0.70-0.73 | 0.87-0.88 | 189 |
+| dbow | 210 | 1000 | false | 0.79 | 0.62 | 0.84 | 259 |
+| dbow | 210 | 1000 | true | 0.83 | 0.67 | 0.87 | 508 |
+| hbst | 49 | 500 | false | 0.80-0.81 | 0.65-0.66 | 0.73-0.75 | 23 |
+| hbst | 49 | 500 | true | 0.84-0.86 | 0.70-0.74 | 0.78-0.82 | 26 |
+| hbst | 49 | 1000 | false | 0.78 | 0.60 | 0.75 | 47 |
+| hbst | 49 | 1000 | true | 0.83 | 0.70 | 0.81 | 57 |
+| hbst | **210** | 500 | false | 0.83-0.85 | 0.69-0.73 | 0.79-0.81 | 30 |
+| hbst | 210 | 500 | true | 0.85-0.87 | 0.72-0.76 | 0.81-0.82 | 33 |
+| hbst | 210 | 1000 | false | 0.82 | 0.62 | 0.80 | 56 |
+| hbst | 210 | 1000 | true | 0.84 | 0.67 | 0.81 | 66 |
 
-With `prune_matches: true` (500 features, no cross-check) the detections above an inlier
-threshold of about 100 drop sharply: at threshold 300, 22 true positives instead of 53.
+The defaults are 210 iterations, 500 features, no cross-check. With `prune_matches: true`
+(49 iterations, 500 features, no cross-check) the detections above an inlier threshold of
+about 100 drop sharply: at threshold 300, 22 true positives instead of 53.
 
-*Why more features can hurt.* ORB keeps the keypoints with the strongest corner (Harris)
-response first, so raising the limit adds weaker, more repetitive corners. Two effects
-follow. First, false candidates gain matches too, so their inlier counts rise. Second,
-RANSAC finds the right transform less often. RANSAC draws `s = 2` matches per iteration and
-runs a fixed number of iterations `N`. If a fraction `w` of the matches is correct, one draw
-is all-correct with probability `w^s`, assuming draws are independent. The probability that
-at least one of the `N` draws is all-correct is therefore
+*Why the number of RANSAC iterations matters.* RANSAC draws `s = 2` matches per iteration
+and runs a fixed number of iterations `N`. If a fraction `w` of the matches is correct, one
+draw is all-correct with probability `w^s`, assuming draws are independent. The probability
+that at least one of the `N` draws is all-correct is therefore
 
     P = 1 - (1 - w^s)^N.
 
-The header picks `N` so that `P = 0.99` when `w = 0.3`: `N = log(1 - 0.99) / log(1 - 0.3^2)
-= 48.8`, rounded up to 49. If extra weak matches halved `w` to 0.15 (an illustrative value,
-not measured), `P = 1 - (1 - 0.0225)^49 = 0.67`. A third of the true loops would then get a
-wrong transform and few inliers. The third layer (crowns) yields only about 350 keypoints
-whatever the limit, so the limit mainly changes the two lower layers.
+Solving `P = 0.99` for `N` gives `N = log(1 - 0.99) / log(1 - w^2)`. For `w = 0.3` that is
+`log(0.01) / log(0.91) = 48.8`, so 49 iterations. For `w = 0.15` it is
+`log(0.01) / log(0.9775) = 202.4`. The default `N = 210` therefore keeps `P >= 0.99` down to
+`w = 0.15`. Example (illustrative `w`): at `w = 0.15`, 49 iterations give
+`P = 1 - 0.9775^49 = 0.67`, so a third of the true loops would get a wrong transform and few
+inliers, while 210 iterations give `P = 0.992`. That 210 iterations raise recall in the table
+shows that `w` on these images is often well below 0.3.
+
+*Why more features do not help.* ORB keeps the keypoints with the strongest corner (Harris)
+response first, so raising the limit adds weaker, more repetitive corners. False candidates
+gain matches too, so their inlier counts rise, and the fraction `w` of correct matches drops.
+With 210 iterations, 500 features still beat 1000. The third layer (crowns) yields only about
+350 keypoints whatever the limit, so the limit mainly changes the two lower layers.
 
 *Why cross-check helps.* Repetitive structure (rows of similar trunks, uniform ground) makes
 many query descriptors pick the same candidate descriptor as nearest neighbour. At most one
