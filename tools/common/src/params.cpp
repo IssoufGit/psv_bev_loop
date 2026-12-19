@@ -42,6 +42,27 @@ void read(const cv::FileNode& section, const char* key, T& value) {
         value = static_cast<T>(static_cast<double>(node));
 }
 
+// YAML booleans: true/false (cv::FileStorage returns them as strings) or 1/0.
+void readBool(const cv::FileNode& section, const char* key, bool& value) {
+    const cv::FileNode node = section[key];
+    if (node.empty() || node.isNone())
+        return; // keep the default
+    if (node.isInt()) {
+        const int v = static_cast<int>(node);
+        if (v == 0 || v == 1) {
+            value = v == 1;
+            return;
+        }
+    } else if (node.isString()) {
+        const std::string v = static_cast<std::string>(node);
+        if (v == "true" || v == "false") {
+            value = v == "true";
+            return;
+        }
+    }
+    fail(std::string("'") + key + "' must be true or false");
+}
+
 } // namespace
 
 void validateParams(const Params& p) {
@@ -105,12 +126,13 @@ Params loadParams(const std::string& path) {
     const cv::FileNode ver = fs["verification"];
     checkKeys(ver, "verification",
               {"ransac_min_inliers", "ransac_inlier_dist", "layer_angle_tol_deg", "layer_dist_tol",
-               "hbst_hamming_threshold"});
+               "hbst_hamming_threshold", "prune_matches"});
     read(ver, "ransac_min_inliers", p.verification.ransac_min_inliers);
     read(ver, "ransac_inlier_dist", p.verification.ransac_inlier_dist);
     read(ver, "layer_angle_tol_deg", p.verification.layer_angle_tol_deg);
     read(ver, "layer_dist_tol", p.verification.layer_dist_tol);
     read(ver, "hbst_hamming_threshold", p.verification.hbst_hamming_threshold);
+    readBool(ver, "prune_matches", p.verification.prune_matches);
 
     const cv::FileNode kf = fs["keyframes"];
     checkKeys(kf, "keyframes", {"scan_spacing", "scans_per_keyframe", "overlap_scans"});
@@ -150,6 +172,7 @@ void saveParams(const Params& p, const std::string& path) {
     out << "  layer_angle_tol_deg: " << p.verification.layer_angle_tol_deg << "\n";
     out << "  layer_dist_tol: " << p.verification.layer_dist_tol << "\n";
     out << "  hbst_hamming_threshold: " << p.verification.hbst_hamming_threshold << "\n";
+    out << "  prune_matches: " << (p.verification.prune_matches ? "true" : "false") << "\n";
     out << "keyframes:\n";
     out << "  scan_spacing: " << p.keyframes.scan_spacing << "\n";
     out << "  scans_per_keyframe: " << p.keyframes.scans_per_keyframe << "\n";

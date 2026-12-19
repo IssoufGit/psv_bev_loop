@@ -34,6 +34,7 @@ Config toHeaderConfig(const Params& p) {
     c.angleTh = p.verification.layer_angle_tol_deg;
     c.distTh = p.verification.layer_dist_tol;
     c.hamming_distance_threshold = p.verification.hbst_hamming_threshold;
+    c.prune_matches = p.verification.prune_matches;
     return c;
 }
 

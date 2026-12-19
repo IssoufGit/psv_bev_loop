@@ -36,6 +36,9 @@ verification:
   layer_dist_tol: 1.25
   # Maximum Hamming distance for descriptor matches in the HBST tree (backend hbst only).
   hbst_hamming_threshold: 50
+  # Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
+  # (d_min + d_max) / 2 of the layer's match distances. The paper did not prune (false).
+  prune_matches: false
 
 keyframes:
   # A scan is used only once the sensor has moved this far since the last used scan [m].

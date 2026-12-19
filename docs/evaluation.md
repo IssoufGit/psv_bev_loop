@@ -120,9 +120,11 @@ thresholds.
 Verification is done by `PSV_BEV_LOOP::geometricVerification` in `include/psv_bev_loop.hpp`.
 Each BEV layer `l` (0, 1, 2) is handled separately:
 
-1. ORB descriptors of the query and the candidate are matched by Hamming distance (nearest
-   neighbour). Matches with a distance above the midpoint between the smallest and the
-   largest match distance are discarded.
+1. ORB descriptors of the query and the candidate are matched by Hamming distance: each
+   query descriptor gets its nearest candidate descriptor. All matches go to RANSAC, as in
+   the paper. With `prune_matches: true`, matches with a distance above the midpoint
+   `(d_min + d_max) / 2` of the layer's match distances are discarded first. Pruning
+   removes weak but correct matches too, so it lowers the inlier counts of true loops.
 2. Matched keypoints are converted from pixels to metres in their keyframe's local frame
    (see docs/file_formats.md): `a_i` in the query map, `b_i` in the candidate map.
 3. RANSAC estimates the 2D rigid transform `b ≈ R a + t` (rotation `R` by the yaw angle,
