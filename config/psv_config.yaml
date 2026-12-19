@@ -2,8 +2,9 @@
 ---
 # Parameters for psv_extract and psv_eval.
 #
-# The defaults are the parameters of the paper (PSV-LCD, IFAC AGRICONTROL 2025, Sec. 4); the
-# paper's symbol is given next to each of them. Keys you leave out keep their default value;
+# The defaults are the parameters of the paper (PSV-LCD, IFAC AGRICONTROL 2025, Sec. 4), with
+# one exception: ransac_min_inliers is 20 here and 2 in the paper (see
+# config/paper_agricontrol2025.yaml). The paper's symbol is given next to each parameter. Keys you leave out keep their default value;
 # misspelled keys are reported as errors. Every output folder gets a copy of the parameters
 # actually used (config.yaml).
 #
@@ -29,7 +30,8 @@ bev:
 
 verification:
   # A layer is trusted when its RANSAC pose has more inliers than this. This is the paper's
-  # tau; its Table 1 uses tau = 2, its Fig. 3-4 sweep it. 20 is the default of the header.
+  # tau, which is 2 in the paper (config/paper_agricontrol2025.yaml). 20 is the default of
+  # the header. The paper's figures sweep the summed inliers (evaluation section), not tau.
   ransac_min_inliers: 20
   # RANSAC inlier distance between matched keypoints, in metres on the ground.
   ransac_inlier_dist: 1.5

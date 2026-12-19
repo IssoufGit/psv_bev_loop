@@ -55,13 +55,20 @@ bool throws(const std::string& yaml) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::cerr << "usage: " << argv[0] << " <path/to/config/psv_config.yaml>\n";
+    if (argc != 2 && argc != 3) {
+        std::cerr << "usage: " << argv[0] << " <config/psv_config.yaml> [<config/paper_agricontrol2025.yaml>]\n";
         return 2;
     }
     const psv::Params defaults;
     const psv::Params from_file = psv::loadParams(argv[1]);
     check(same(defaults, from_file), "config/psv_config.yaml differs from the built-in defaults");
+
+    if (argc == 3) { // the paper config must differ from the defaults only by tau = 2
+        psv::Params paper = defaults;
+        paper.verification.ransac_min_inliers = 2;
+        check(same(paper, psv::loadParams(argv[2])),
+              "config/paper_agricontrol2025.yaml differs from the defaults in more than ransac_min_inliers: 2");
+    }
 
     psv::Params modified;
     modified.bev.max_range = 50.0f;
