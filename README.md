@@ -70,6 +70,13 @@ build/tools/psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01
 ```
 [docs/evaluation.md](docs/evaluation.md) defines every number and explains how they are derived.
 
+### 4. Plot: `scripts/plot_pr.py`
+```
+scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out results/pr.png
+```
+Draws the precision-recall curves of one or more runs and prints max F1 and recall at 100 %
+precision for each. Needs Python 3 and matplotlib.
+
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
