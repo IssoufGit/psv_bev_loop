@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 project(psv_bev_loop VERSION 0.1.0 LANGUAGES C CXX)
 
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)  # find Boost through its own BoostConfig.cmake
+endif()
+
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
@@ -64,9 +68,22 @@ target_compile_definitions(psv_bev_loop INTERFACE ${PCL_DEFINITIONS})
 # ---------------------------------------------------------------------------
 # Tools and checks
 # ---------------------------------------------------------------------------
+if(PSV_BUILD_TOOLS)
+  add_subdirectory(tools)
+endif()
+
 if(PSV_BUILD_TESTS)
+  enable_testing()
   add_executable(psv_header_check tests/header_check.cpp)
   target_link_libraries(psv_header_check PRIVATE psv_bev_loop::psv_bev_loop)
+  add_test(NAME header_check COMMAND psv_header_check)
+
+  if(PSV_BUILD_TOOLS)
+    add_executable(psv_params_check tests/params_check.cpp)
+    target_link_libraries(psv_params_check PRIVATE psv_tools_common)
+    add_test(NAME params_check
+             COMMAND psv_params_check ${CMAKE_CURRENT_SOURCE_DIR}/config/psv_config.yaml)
+  endif()
 endif()
 
 message(STATUS "psv_bev_loop: tools=${PSV_BUILD_TOOLS} tests=${PSV_BUILD_TESTS}")
