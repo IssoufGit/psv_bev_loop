@@ -73,6 +73,11 @@ struct Config {
 
     int hamming_distance_threshold = 50; // If using SRRG_HBST
     bool ransac_verbose_flag = false;
+
+    // Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
+    // (d_min + d_max) / 2 of the layer's match distances. Off by default: the paper's results
+    // (PSV-LCD, AGRICONTROL 2025) were obtained without it.
+    bool prune_matches = false;
 };
 
 template <typename PointT>
@@ -129,7 +134,7 @@ public:
     void queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
                    std::vector<int>& loo_indices);
 
-    // Matching ORB descriptors using Brute-Force matcher.
+    // Matching ORB descriptors using Brute-Force matcher (pruned if config_.prune_matches).
     void matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
                              std::vector<cv::DMatch>& matches) const;
 
@@ -1331,6 +1336,12 @@ void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc
     std::vector<cv::DMatch> matches_;
     cv::BFMatcher matcher(cv::NORM_HAMMING, /* crossCheck= */ false);
     matcher.match(desc1, desc2, matches_);
+
+    // Without pruning (default), every nearest-neighbour match goes to RANSAC.
+    if (!config_.prune_matches || matches_.empty()) {
+        matches = std::move(matches_);
+        return;
+    }
 
     // (optional) Prune the matches
     auto min_max =
