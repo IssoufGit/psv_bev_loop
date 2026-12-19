@@ -2,10 +2,15 @@
 add_library(psv_tools_common STATIC
   common/src/params.cpp
   common/src/scan_source.cpp
+  common/src/keyframe_builder.cpp
+  common/src/feature_io.cpp
+  common/src/detector.cpp   # the only file that includes psv_bev_loop.hpp
 )
 target_include_directories(psv_tools_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common/include
                                                    ${PCL_INCLUDE_DIRS})
-target_link_libraries(psv_tools_common PUBLIC opencv_core ${PCL_LIBRARIES} Eigen3::Eigen)
+target_link_libraries(psv_tools_common
+  PUBLIC opencv_core opencv_imgcodecs ${PCL_LIBRARIES} Eigen3::Eigen
+  PRIVATE psv_bev_loop::psv_bev_loop)
 target_compile_definitions(psv_tools_common PUBLIC ${PCL_DEFINITIONS})
 if(NOT MSVC)
   target_compile_options(psv_tools_common PRIVATE -Wall -Wextra)

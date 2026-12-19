@@ -36,7 +36,7 @@ file(GLOB PSV_DBOW3_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src/*.c)
 add_library(psv_dbow3 STATIC ${PSV_DBOW3_SOURCES})
-target_include_directories(psv_dbow3 PUBLIC
+target_include_directories(psv_dbow3 SYSTEM PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/DBoW3/src>)
 target_link_libraries(psv_dbow3 PUBLIC opencv_core opencv_features2d)
 if(NOT MSVC)
@@ -44,7 +44,7 @@ if(NOT MSVC)
 endif()
 
 add_library(psv_hbst INTERFACE)
-target_include_directories(psv_hbst INTERFACE
+target_include_directories(psv_hbst SYSTEM INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/srrg_hbst>)
 target_compile_definitions(psv_hbst INTERFACE SRRG_HBST_HAS_EIGEN SRRG_HBST_HAS_OPENCV SRRG_MERGE_DESCRIPTORS)
 
@@ -56,7 +56,7 @@ target_compile_definitions(psv_hbst INTERFACE SRRG_HBST_HAS_EIGEN SRRG_HBST_HAS_
 # ---------------------------------------------------------------------------
 add_library(psv_bev_loop INTERFACE)
 add_library(psv_bev_loop::psv_bev_loop ALIAS psv_bev_loop)
-target_include_directories(psv_bev_loop INTERFACE
+target_include_directories(psv_bev_loop SYSTEM INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   ${PCL_INCLUDE_DIRS})
 target_link_libraries(psv_bev_loop INTERFACE
@@ -86,6 +86,9 @@ if(PSV_BUILD_TESTS)
     add_executable(psv_scan_source_check tests/scan_source_check.cpp)
     target_link_libraries(psv_scan_source_check PRIVATE psv_tools_common)
     add_test(NAME scan_source_check COMMAND psv_scan_source_check)
+    add_executable(psv_keyframe_check tests/keyframe_check.cpp)
+    target_link_libraries(psv_keyframe_check PRIVATE psv_tools_common)
+    add_test(NAME keyframe_check COMMAND psv_keyframe_check)
   endif()
 endif()
 
