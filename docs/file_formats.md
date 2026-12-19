@@ -77,3 +77,23 @@ aligned with the world frame. Pixel (column c, row r) collects the points with
 grows upward in the image. Geometric verification uses the cell centre
 `(x, y) = (c*s - R + s/2, R - r*s - s/2)`.
 `bev/*.png` are the 8-bit surface-variation images ORB runs on, saved losslessly.
+
+## `psv_eval` output (a "run")
+```
+<out>/
+  detections.csv     query_kf,match_kf,inliers,dx,dy,yaw_deg
+  timings.csv        query_kf,candidates,search_ms,verify_ms
+  ground_truth.csv   query_kf,has_revisit,nearest_kf,nearest_dist_m
+  pr_curve.csv       inlier_threshold,distance_threshold_m,TP,FP,FN,precision,recall,f1
+  summary.yaml       max F1, recall at 100% precision, average precision, timing statistics
+  config.yaml        the parameters used
+  eval_info.yaml     features folder, backend, vocabulary, counts, tool version, date
+```
+- `detections.csv` has one line per query whose best candidate passed geometric verification,
+  before any inlier threshold. `dx, dy` [m] and `yaw_deg` [deg] are the 2D transform estimated
+  between the two local maps (`b = R(yaw) a + (dx, dy)` maps query-map points `a` to
+  candidate-map points `b`).
+- `timings.csv` has one line per keyframe: number of candidates from the search, time of the
+  search (DBoW query or HBST match-and-add) and of the verification.
+- `ground_truth.csv`, `pr_curve.csv` and `summary.yaml` are defined in docs/evaluation.md.
+  `psv_score` rewrites them, for example with another distance threshold.

@@ -4,12 +4,17 @@
 // writes the raw results to a run folder:
 //   <out>/detections.csv   best verified candidate per query (before any threshold)
 //   <out>/timings.csv      per-query search / verification time
+//   <out>/ground_truth.csv for each query: is there a revisit, and the nearest earlier keyframe
+//   <out>/pr_curve.csv     TP/FP/FN/precision/recall for each inlier threshold
+//   <out>/summary.yaml     max F1, recall at 100% precision, average precision, timing
 //   <out>/config.yaml      parameters used
 //   <out>/eval_info.yaml   inputs, backend, vocabulary, version, date
+// Use psv_score to re-score a run with other thresholds without re-running the detection.
 #include "psv/cli.hpp"
 #include "psv/detection.hpp"
 #include "psv/feature_io.hpp"
 #include "psv/params.hpp"
+#include "psv/scoring.hpp"
 
 #include <opencv2/core.hpp>
 
@@ -117,6 +122,12 @@ int run(int argc, char** argv) {
     psv::writeDetectionsCsv((out / "detections.csv").string(), result.detections);
     psv::writeTimingsCsv((out / "timings.csv").string(), result.timings);
 
+    const psv::ScoreResult score =
+        psv::scoreDetections(seq.keyframes(), result.detections, params.evaluation);
+    psv::writeGroundTruthCsv((out / "ground_truth.csv").string(), score.ground_truth);
+    psv::writePrCurveCsv((out / "pr_curve.csv").string(), score.curve);
+    psv::writeSummaryYaml((out / "summary.yaml").string(), score, params.evaluation, backend, &result.timings);
+
     std::ofstream info(out / "eval_info.yaml");
     info << "%YAML 1.0\n---\n"
          << "tool: psv_eval\n"
@@ -130,8 +141,14 @@ int run(int argc, char** argv) {
          << "detections: " << result.detections.size() << "\n"
          << "seconds: " << seconds << "\n";
 
-    std::cout << result.detections.size() << " detections among " << seq.size() << " keyframes in "
-              << std::fixed << std::setprecision(1) << seconds << " s -> " << out << "\n";
+    const auto& sm = score.summary;
+    std::cout << result.detections.size() << " detections among " << seq.size() << " keyframes ("
+              << sm.queries_with_revisit << " revisit the place of an earlier keyframe) in " << std::fixed
+              << std::setprecision(1) << seconds << " s\n"
+              << std::setprecision(3) << "max F1 " << sm.max_f1 << " (inliers >= " << sm.max_f1_threshold
+              << "), recall at 100% precision " << sm.recall_at_full_precision << ", AP "
+              << sm.average_precision << "\n"
+              << "results: " << out << "\n";
     return 0;
 }
 

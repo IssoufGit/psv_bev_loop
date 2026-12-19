@@ -52,14 +52,23 @@ The tool also writes `vocab/my_vocab.yaml`, which records the training data, the
 and the BEV parameters the vocabulary was trained with. Use the vocabulary with the same
 parameters.
 
-## Usage
-### Evaluation
-Go to your workspace where the evaluation codes are built and run the following command:
+### 3. Evaluate: `psv_eval` (and `psv_score`)
+Every keyframe is used as a query against the earlier keyframes. The best verified candidate
+is compared with the ground-truth positions:
 ```
-cd /ros2_ws/install/psv_lcd/lib/psv_lcd
-./evaluate_MC <path_to_ros2bag_file> <path_to_output_file.txt>
+build/tools/psv_eval --features work/DCC01 --backend dbow --vocab vocab/sv_vocab.dbow \
+    --out results/DCC01_dbow
 ```
+The run folder contains `detections.csv` (raw detections), `ground_truth.csv`, `pr_curve.csv`
+(TP/FP/FN, precision, recall and F1 for each inlier threshold), `summary.yaml` (max F1, recall at
+100 % precision, average precision, timing) and the parameters used. `--backend hbst` uses
+the HBST tree instead of DBoW and needs no vocabulary.
 
+To score the same detections with another distance threshold, without detecting again:
+```
+build/tools/psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01_dbow/d10
+```
+[docs/evaluation.md](docs/evaluation.md) defines every number and explains how they are derived.
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

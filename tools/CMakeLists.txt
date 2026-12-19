@@ -15,6 +15,7 @@ add_library(psv_tools_common STATIC
   common/src/feature_io.cpp
   common/src/detector.cpp   # the only file that includes psv_bev_loop.hpp
   common/src/detection.cpp
+  common/src/scoring.cpp
 )
 target_include_directories(psv_tools_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common/include
                                                    ${PCL_INCLUDE_DIRS})
@@ -79,3 +80,4 @@ psv_add_tool(psv_extract extract/psv_extract.cpp)
 psv_add_tool(psv_train_vocab vocab/psv_train_vocab.cpp)
 target_link_libraries(psv_train_vocab PRIVATE psv_dbow3)
 psv_add_tool(psv_eval eval/psv_eval.cpp)
+psv_add_tool(psv_score eval/psv_score.cpp)
