@@ -6,6 +6,7 @@ log/
 
 # Outputs of the tools (keep them out of the repository)
 data/
+work/
 results/
 
 # Python

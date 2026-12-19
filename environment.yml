@@ -1,0 +1,20 @@
+# Build and run environment for the tools (tested on macOS arm64 with conda-forge).
+#   conda env create -f environment.yml && conda activate psv_bev_loop
+name: psv_bev_loop
+channels:
+  - conda-forge
+dependencies:
+  - cmake
+  - ninja
+  - cxx-compiler
+  - opencv=4
+  - pcl
+  - eigen=3.4
+  - libboost-devel
+  - llvm-openmp        # OpenMP for clang (macOS); gcc on Linux ships its own
+  - python=3.11
+  - numpy
+  - matplotlib
+  - pip
+  - pip:
+      - rosbags        # scripts/mulran_bag_to_folder.py

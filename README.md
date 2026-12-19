@@ -1,23 +1,49 @@
-# psv_bev_loop (We are cleaning the code, It will be soon available online)
+# psv_bev_loop
 
-This is the repository for our novel loop closure detection approach using surface variation to build the BEV image.
-It also builds three BEV for robust rejection of invalid loop closures. The use of surface variation yields more ORB features than normalized point density in our evaluation.
+This is the repository for our loop closure detection approach (PSV-LCD), which uses the
+surface variation of the point cloud to build bird's-eye-view (BEV) images.
+It builds three BEV images, at three height layers. Loop candidates are only accepted if the
+layers agree, which rejects invalid loop closures robustly. In our evaluation, surface variation
+yields more ORB features than normalized point density.
+
+The method itself is in one header, `include/psv_bev_loop.hpp`. The `tools/` folder adds
+command-line tools that extract features, train a vocabulary, evaluate on a dataset and plot
+the results.
+
+## Quick start
+```
+conda env create -f environment.yml && conda activate psv_bev_loop
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+examples/run_mulran.sh /path/to/MulRan/bags2/Riverside02 Riverside02
+```
+This converts the MulRan ROS 2 bag and builds keyframes with their BEV features. It then
+detects loops with DBoW (using the vocabulary shipped in `vocab/`) and with HBST, scores them
+against the ground truth, and plots the precision-recall curves in
+`results/Riverside02_pr.png`. Each step is also a separate command, described below.
 
 ## Installation
 ### Dependencies
-- DBoW3 library (included in ThirdParty folder)
-- srrg_hbst library
-- OpenCV library
-- Eigen library
-- Boost library
-- PCL library
-- OpenMP library
+- OpenCV 4, PCL, Eigen 3.4, Boost, OpenMP
+- DBoW3 and srrg_hbst, both included in `thirdparty/` (see `thirdparty/README.md`)
+- For the scripts: Python 3 with numpy, matplotlib and `rosbags`
 
-### Method 1:
-Note that the loop closing source code is header-only. If you want to include to your SLAM, just copy the psv_bev_loop.hpp to your project.
-You need to link the DBoW3 library and srrg_hbst to your project. Check the provided CMakeLists.txt for details.
+`environment.yml` installs all of them with conda (tested on macOS arm64). On Ubuntu, the
+system packages `libopencv-dev libpcl-dev libeigen3-dev libboost-dev` provide the C++
+dependencies.
 
-If you want to run the evaluation, I recommend cloning the repository and building the ROS2 package.
+### Using the detector in your own code
+`include/psv_bev_loop.hpp` contains the whole method. Add the `include/` folder to your include
+path, and link DBoW3 (and OpenMP). srrg_hbst is header-only. The CMake target
+`psv_bev_loop::psv_bev_loop` sets this up:
+```cmake
+add_subdirectory(psv_bev_loop)
+target_link_libraries(my_slam PRIVATE psv_bev_loop::psv_bev_loop)
+```
+Added this way, it builds only the DBoW3 library: the tools and checks are off unless you set
+`PSV_BUILD_TOOLS=ON` or `PSV_BUILD_TESTS=ON`.
+The header defines its functions outside the class without `inline`. Include it in only
+**one** `.cpp` file of each program, and include `<omp.h>` before it.
+`tools/common/src/detector.cpp` is an example.
 
 ## Command-line tools
 The tools are built with CMake (`cmake -S . -B build && cmake --build build`). All parameters
@@ -99,8 +125,10 @@ This project was inspired by the work of [Saurabh Gupta](https://github.com/PRBo
 This work also uses several open-source libraries such as DBoW3, srrg_hbst, OpenCV, Eigen, Boost, PCL, and OpenMP. Thanks to the contributors of these libraries for their valuable work.
 
 ## TODO
-- [ ] Clean and include the evaluation code
-- [ ] Documentation of the evaluation code.
+- [x] Clean and include the evaluation code
+- [x] Documentation of the evaluation code ([docs/evaluation.md](docs/evaluation.md))
+- [ ] Tools for single steps: BEV of one scan, matching two keyframes
+- [ ] Python binding of the tools
 - [ ] Improve the runtime performance
 
 ## Contributions
