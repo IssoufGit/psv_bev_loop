@@ -126,7 +126,7 @@ int run(int argc, char** argv) {
          << "  bev: {grid_step: " << reference->bev.grid_step << ", max_range: " << reference->bev.max_range
          << ", layer_heights: [" << reference->bev.layer_heights[0] << ", " << reference->bev.layer_heights[1]
          << ", " << reference->bev.layer_heights[2] << "], layer_coarse_step: " << reference->bev.layer_coarse_step
-         << "}\n"
+         << ", orb_features: " << reference->bev.orb_features << "}\n"
          << "  keyframes: {scan_spacing: " << reference->keyframes.scan_spacing
          << ", scans_per_keyframe: " << reference->keyframes.scans_per_keyframe
          << ", overlap_scans: " << reference->keyframes.overlap_scans << "}\n"

@@ -26,6 +26,8 @@ bool same(const psv::Params& a, const psv::Params& b) {
            a.verification.layer_dist_tol == b.verification.layer_dist_tol &&
            a.verification.hbst_hamming_threshold == b.verification.hbst_hamming_threshold &&
            a.verification.prune_matches == b.verification.prune_matches &&
+           a.verification.cross_check_matches == b.verification.cross_check_matches &&
+           a.bev.orb_features == b.bev.orb_features &&
            a.keyframes.scan_spacing == b.keyframes.scan_spacing &&
            a.keyframes.scans_per_keyframe == b.keyframes.scans_per_keyframe &&
            a.keyframes.overlap_scans == b.keyframes.overlap_scans &&
@@ -68,6 +70,8 @@ int main(int argc, char** argv) {
     modified.keyframes.overlap_scans = 4;
     modified.evaluation.distance_threshold = 20.0;
     modified.verification.prune_matches = true;
+    modified.verification.cross_check_matches = true;
+    modified.bev.orb_features = 1000;
     psv::saveParams(modified, "params_check_roundtrip.yaml");
     check(same(modified, psv::loadParams("params_check_roundtrip.yaml")), "save/load round trip");
     std::remove("params_check_roundtrip.yaml");
@@ -77,6 +81,7 @@ int main(int argc, char** argv) {
     check(throws("keyframes:\n  scans_per_keyframe: 10\n  overlap_scans: 10\n"), "bad overlap is rejected");
     check(throws("bev:\n  grid_step: abc\n"), "non-numeric value is rejected");
     check(throws("verification:\n  prune_matches: maybe\n"), "non-boolean prune_matches is rejected");
+    check(throws("bev:\n  orb_features: 0\n"), "orb_features < 1 is rejected");
 
     std::cout << (failures == 0 ? "params_check: OK\n" : "params_check: FAILED\n");
     return failures == 0 ? 0 : 1;

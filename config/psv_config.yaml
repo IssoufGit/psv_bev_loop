@@ -22,6 +22,10 @@ bev:
   layer_heights: [0.5, 1.0, 1.0]
   # Size of the coarse cells used to find the local ground height zmin [m]. Paper: r_c = 1.5 m.
   layer_coarse_step: 1.5
+  # Maximum number of ORB keypoints detected per layer image. The paper and the shipped
+  # vocabularies use 500. More features cost time and did not help on Riverside02
+  # (docs/evaluation.md). Features and vocabulary should use the same value.
+  orb_features: 500
 
 verification:
   # A layer is trusted when its RANSAC pose has more inliers than this. This is the paper's
@@ -39,6 +43,10 @@ verification:
   # Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
   # (d_min + d_max) / 2 of the layer's match distances. The paper did not prune (false).
   prune_matches: false
+  # Keep a match only if the two descriptors are each other's nearest neighbour (mutual
+  # match). Not used in the paper (false). On Riverside02, true raised max F1 by ~0.04 and
+  # recall at 100% precision by ~0.10, at twice the matching cost (docs/evaluation.md).
+  cross_check_matches: false
 
 keyframes:
   # A scan is used only once the sensor has moved this far since the last used scan [m].

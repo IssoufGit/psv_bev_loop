@@ -44,12 +44,14 @@ void checkVocabularyParams(const fs::path& vocab, const psv::Params& features_pa
         std::ostringstream diff;
         auto cmp = [&](const char* key, double expected) {
             const cv::FileNode n = bev[key];
-            if (!n.empty() && n.isReal() && std::abs(static_cast<double>(n) - expected) > 1e-6)
+            // whole numbers (e.g. max_range: 100, orb_features: 500) are read as integers
+            if (!n.empty() && (n.isReal() || n.isInt()) && std::abs(static_cast<double>(n) - expected) > 1e-6)
                 diff << " " << key << " " << static_cast<double>(n) << " vs " << expected << ";";
         };
         cmp("grid_step", b.grid_step);
         cmp("max_range", b.max_range);
         cmp("layer_coarse_step", b.layer_coarse_step);
+        cmp("orb_features", b.orb_features);
         const cv::FileNode h = bev["layer_heights"];
         if (h.isSeq() && h.size() == psv::kNumLayers)
             for (int i = 0; i < psv::kNumLayers; ++i)

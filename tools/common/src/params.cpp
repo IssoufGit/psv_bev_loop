@@ -73,6 +73,8 @@ void validateParams(const Params& p) {
     positive(p.bev.grid_step, "bev.grid_step");
     positive(p.bev.max_range, "bev.max_range");
     positive(p.bev.layer_coarse_step, "bev.layer_coarse_step");
+    if (p.bev.orb_features < 1)
+        fail("bev.orb_features must be >= 1");
     for (float h : p.bev.layer_heights)
         positive(h, "bev.layer_heights[i]");
     positive(p.verification.ransac_inlier_dist, "verification.ransac_inlier_dist");
@@ -111,10 +113,11 @@ Params loadParams(const std::string& path) {
 
     Params p;
     const cv::FileNode bev = fs["bev"];
-    checkKeys(bev, "bev", {"grid_step", "max_range", "layer_heights", "layer_coarse_step"});
+    checkKeys(bev, "bev", {"grid_step", "max_range", "layer_heights", "layer_coarse_step", "orb_features"});
     read(bev, "grid_step", p.bev.grid_step);
     read(bev, "max_range", p.bev.max_range);
     read(bev, "layer_coarse_step", p.bev.layer_coarse_step);
+    read(bev, "orb_features", p.bev.orb_features);
     const cv::FileNode heights = bev["layer_heights"];
     if (!heights.empty()) {
         if (!heights.isSeq() || heights.size() != static_cast<size_t>(kNumLayers))
@@ -126,13 +129,14 @@ Params loadParams(const std::string& path) {
     const cv::FileNode ver = fs["verification"];
     checkKeys(ver, "verification",
               {"ransac_min_inliers", "ransac_inlier_dist", "layer_angle_tol_deg", "layer_dist_tol",
-               "hbst_hamming_threshold", "prune_matches"});
+               "hbst_hamming_threshold", "prune_matches", "cross_check_matches"});
     read(ver, "ransac_min_inliers", p.verification.ransac_min_inliers);
     read(ver, "ransac_inlier_dist", p.verification.ransac_inlier_dist);
     read(ver, "layer_angle_tol_deg", p.verification.layer_angle_tol_deg);
     read(ver, "layer_dist_tol", p.verification.layer_dist_tol);
     read(ver, "hbst_hamming_threshold", p.verification.hbst_hamming_threshold);
     readBool(ver, "prune_matches", p.verification.prune_matches);
+    readBool(ver, "cross_check_matches", p.verification.cross_check_matches);
 
     const cv::FileNode kf = fs["keyframes"];
     checkKeys(kf, "keyframes", {"scan_spacing", "scans_per_keyframe", "overlap_scans"});
@@ -166,6 +170,7 @@ void saveParams(const Params& p, const std::string& path) {
     out << "  layer_heights: [" << p.bev.layer_heights[0] << ", " << p.bev.layer_heights[1] << ", "
         << p.bev.layer_heights[2] << "]\n";
     out << "  layer_coarse_step: " << p.bev.layer_coarse_step << "\n";
+    out << "  orb_features: " << p.bev.orb_features << "\n";
     out << "verification:\n";
     out << "  ransac_min_inliers: " << p.verification.ransac_min_inliers << "\n";
     out << "  ransac_inlier_dist: " << p.verification.ransac_inlier_dist << "\n";
@@ -173,6 +178,7 @@ void saveParams(const Params& p, const std::string& path) {
     out << "  layer_dist_tol: " << p.verification.layer_dist_tol << "\n";
     out << "  hbst_hamming_threshold: " << p.verification.hbst_hamming_threshold << "\n";
     out << "  prune_matches: " << (p.verification.prune_matches ? "true" : "false") << "\n";
+    out << "  cross_check_matches: " << (p.verification.cross_check_matches ? "true" : "false") << "\n";
     out << "keyframes:\n";
     out << "  scan_spacing: " << p.keyframes.scan_spacing << "\n";
     out << "  scans_per_keyframe: " << p.keyframes.scans_per_keyframe << "\n";

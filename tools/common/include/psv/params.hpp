@@ -19,6 +19,7 @@ struct BevParams {
     // lowest point of each coarse cell: layer 0 = [zmin, zmin + h0), layer 1 = [.., + h1), ...
     std::array<float, kNumLayers> layer_heights = {0.5f, 1.0f, 1.0f};
     float layer_coarse_step = 1.5f; // [m] cell size used to find the local ground height (zmin)
+    int orb_features = 500;         // max ORB keypoints per layer image (Config::num_orb_features)
 };
 
 // Geometric verification of a loop candidate. Mirrors the remaining fields of `Config`.
@@ -28,7 +29,8 @@ struct VerificationParams {
     float layer_angle_tol_deg = 9.74f; // [deg] max yaw difference between layer poses (Config::angleTh); paper theta_th = 0.17 rad
     float layer_dist_tol = 1.25f;     // [m] max translation difference between layer poses (Config::distTh); paper d_th
     int hbst_hamming_threshold = 50; // max Hamming distance for HBST matches
-    bool prune_matches = false;      // keep only matches with distance <= (d_min+d_max)/2 (Config::prune_matches)
+    bool prune_matches = false;
+    bool cross_check_matches = false; // mutual nearest-neighbour matches only (Config::cross_check_matches)      // keep only matches with distance <= (d_min+d_max)/2 (Config::prune_matches)
 };
 
 // How consecutive scans are merged into one keyframe (a local map).

@@ -136,6 +136,7 @@ bool sameFeatureParams(const Params& a, const Params& b, std::string* difference
         differ(a.bev.max_range == b.bev.max_range, "bev.max_range") ||
         differ(a.bev.layer_heights == b.bev.layer_heights, "bev.layer_heights") ||
         differ(a.bev.layer_coarse_step == b.bev.layer_coarse_step, "bev.layer_coarse_step") ||
+        differ(a.bev.orb_features == b.bev.orb_features, "bev.orb_features") ||
         differ(a.keyframes.scan_spacing == b.keyframes.scan_spacing, "keyframes.scan_spacing") ||
         differ(a.keyframes.scans_per_keyframe == b.keyframes.scans_per_keyframe, "keyframes.scans_per_keyframe") ||
         differ(a.keyframes.overlap_scans == b.keyframes.overlap_scans, "keyframes.overlap_scans"))

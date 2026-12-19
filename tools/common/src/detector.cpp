@@ -29,12 +29,14 @@ Config toHeaderConfig(const Params& p) {
     for (int i = 0; i < kNumLayers; ++i)
         c.hRef[i] = p.bev.layer_heights[i];
     c.layer_coarse_step = p.bev.layer_coarse_step;
+    c.num_orb_features = p.bev.orb_features;
     c.ransacNumInliers = static_cast<size_t>(p.verification.ransac_min_inliers);
     c.inlierDistThSq = p.verification.ransac_inlier_dist * p.verification.ransac_inlier_dist;
     c.angleTh = p.verification.layer_angle_tol_deg;
     c.distTh = p.verification.layer_dist_tol;
     c.hamming_distance_threshold = p.verification.hbst_hamming_threshold;
     c.prune_matches = p.verification.prune_matches;
+    c.cross_check_matches = p.verification.cross_check_matches;
     return c;
 }
 

@@ -120,11 +120,15 @@ thresholds.
 Verification is done by `PSV_BEV_LOOP::geometricVerification` in `include/psv_bev_loop.hpp`.
 Each BEV layer `l` (0, 1, 2) is handled separately:
 
-1. ORB descriptors of the query and the candidate are matched by Hamming distance: each
-   query descriptor gets its nearest candidate descriptor. All matches go to RANSAC, as in
-   the paper. With `prune_matches: true`, matches with a distance above the midpoint
-   `(d_min + d_max) / 2` of the layer's match distances are discarded first. Pruning
-   removes weak but correct matches too, so it lowers the inlier counts of true loops.
+1. ORB descriptors of the query and the candidate are matched by Hamming distance (the
+   number of differing bits out of 256): each query descriptor gets its nearest candidate
+   descriptor. All matches go to RANSAC, as in the paper. Two options, both off by default,
+   change this (measured below):
+   - `cross_check_matches: true` keeps a match only if the candidate descriptor's own
+     nearest query descriptor is the same one (a mutual match).
+   - `prune_matches: true` discards matches with a distance above the midpoint
+     `(d_min + d_max) / 2` of the layer's match distances. Pruning removes weak but correct
+     matches too, so it lowers the inlier counts of true loops.
 2. Matched keypoints are converted from pixels to metres in their keyframe's local frame
    (see docs/file_formats.md): `a_i` in the query map, `b_i` in the candidate map.
 3. RANSAC estimates the 2D rigid transform `b ≈ R a + t` (rotation `R` by the yaw angle,
@@ -149,6 +153,53 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
 5. The candidate's **inliers** are the sum over the agreeing layers. `detections.csv` also
    reports the estimated transform (`dx`, `dy`, `yaw_deg`). The local maps keep world-aligned
    axes, so for a true loop `dx, dy` is close to `p_q - p_j` and `yaw_deg` is close to 0.
+
+### Matching options and feature count, measured
+
+MulRan Riverside02 (373 keyframes, 169 revisits), paper parameters with
+`ransac_min_inliers: 2` (the paper's Table 1), the paper's vocabulary. Ranges are over 4 runs
+(5 for 500 features with cross-check; see section 8); single values are one run. Time is the mean per query keyframe on an Apple
+laptop CPU.
+
+| backend | `orb_features` | `cross_check_matches` | max F1 | recall at 100% precision | AP | ms/query |
+|---|---|---|---|---|---|---|
+| dbow | 500 | false (paper) | 0.79-0.81 | 0.57-0.63 | 0.76-0.79 | 84 |
+| dbow | 500 | true | 0.83-0.84 | 0.69-0.72 | 0.83-0.87 | 171 |
+| dbow | 1000 | false | 0.77 | 0.56 | 0.74 | 241 |
+| dbow | 1000 | true | 0.83 | 0.65 | 0.84 | 490 |
+| hbst | 500 | false (paper) | 0.80-0.81 | 0.65-0.66 | 0.73-0.75 | 23 |
+| hbst | 500 | true | 0.84-0.86 | 0.70-0.74 | 0.78-0.82 | 26 |
+| hbst | 1000 | false | 0.78 | 0.60 | 0.75 | 47 |
+| hbst | 1000 | true | 0.83 | 0.70 | 0.81 | 57 |
+
+With `prune_matches: true` (500 features, no cross-check) the detections above an inlier
+threshold of about 100 drop sharply: at threshold 300, 22 true positives instead of 53.
+
+*Why more features can hurt.* ORB keeps the keypoints with the strongest corner (Harris)
+response first, so raising the limit adds weaker, more repetitive corners. Two effects
+follow. First, false candidates gain matches too, so their inlier counts rise. Second,
+RANSAC finds the right transform less often. RANSAC draws `s = 2` matches per iteration and
+runs a fixed number of iterations `N`. If a fraction `w` of the matches is correct, one draw
+is all-correct with probability `w^s`, assuming draws are independent. The probability that
+at least one of the `N` draws is all-correct is therefore
+
+    P = 1 - (1 - w^s)^N.
+
+The header picks `N` so that `P = 0.99` when `w = 0.3`: `N = log(1 - 0.99) / log(1 - 0.3^2)
+= 48.8`, rounded up to 49. If extra weak matches halved `w` to 0.15 (an illustrative value,
+not measured), `P = 1 - (1 - 0.0225)^49 = 0.67`. A third of the true loops would then get a
+wrong transform and few inliers. The third layer (crowns) yields only about 350 keypoints
+whatever the limit, so the limit mainly changes the two lower layers.
+
+*Why cross-check helps.* Repetitive structure (rows of similar trunks, uniform ground) makes
+many query descriptors pick the same candidate descriptor as nearest neighbour. At most one
+of them can be right. Cross-check keeps only the pair that also wins in the reverse
+direction, which removes most of those ambiguous matches and raises `w`. Unlike pruning, it
+never compares a match's distance with other matches, so a weak but unique match survives.
+The cost is a second matching pass, which doubles matching time.
+
+These numbers come from one sequence. Check them on your own data before changing the
+defaults.
 
 ## 8. Repeatability
 
