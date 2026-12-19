@@ -27,19 +27,19 @@ with other parameters (section 4).
 
 TP / FP / FN at four of the 50 thresholds. `Threshold` is the minimum number of inliers
 summed over the agreeing layers, as in the paper's figures. The ranges for this repository
-are over five runs.
+are over six runs; one of them is the sample run in `examples/sample_run/`.
 
 | Threshold | BoW, paper | BoW, this repo | HBST, paper | HBST, this repo |
 |---|---|---|---|---|
-| 6 | 127 / 41 / 27 | 132-136 / 80-92 / 14-19 | 132 / 27 / 33 | 130-134 / 47-58 / 28-32 |
-| 102 | 117 / 2 / 48 | 122-125 / 12-14 / 40-45 | 125 / 3 / 45 | 125-128 / 10-12 / 40-42 |
-| 204 | 109 / 0 / 57 | 91-94 / 0 / 75-78 | 118 / 0 / 53 | 94-97 / 0 / 72-75 |
-| 300 | 86 / 0 / 80 | 61-62 / 0 / 107-108 | 99 / 0 / 72 | 59-62 / 0 / 107-110 |
+| 6 | 127 / 41 / 27 | 132-137 / 80-92 / 11-19 | 132 / 27 / 33 | 130-134 / 47-58 / 28-32 |
+| 102 | 117 / 2 / 48 | 122-126 / 10-14 / 40-45 | 125 / 3 / 45 | 125-128 / 10-12 / 40-42 |
+| 204 | 109 / 0 / 57 | 91-94 / 0 / 75-78 | 118 / 0 / 53 | 92-97 / 0 / 72-77 |
+| 300 | 86 / 0 / 80 | 61-62 / 0 / 107-108 | 99 / 0 / 72 | 59-63 / 0 / 106-110 |
 
 | | max F1 | recall at 100% precision |
 |---|---|---|
 | BoW, paper | 0.84 | 0.68 |
-| BoW, this repo | 0.82-0.83 | 0.65-0.67 |
+| BoW, this repo | 0.82-0.84 | 0.65-0.70 |
 | HBST, paper | 0.84 | 0.71 |
 | HBST, this repo | 0.83-0.85 | 0.69-0.73 |
 
@@ -52,7 +52,7 @@ per-layer minimum (`ransac_min_inliers`). A layer counts only if it has more tha
 inliers, so at least 3 when tau = 2. A detection needs at least two agreeing layers, so its
 summed inliers are at least 2 x 3 = 6. A threshold of 6 therefore keeps every detection that
 tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77,
-133. This repository gives BoW 0.59-0.63, 0.87-0.90, TP 132-136 and HBST 0.69-0.74,
+133. This repository gives BoW 0.59-0.63, 0.87-0.93, TP 132-137 and HBST 0.69-0.74,
 0.80-0.82, TP 130-134.
 
 ## 3. Settings

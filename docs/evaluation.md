@@ -158,7 +158,7 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
 ### RANSAC iterations, matching options and feature count, measured
 
 MulRan Riverside02 (373 keyframes, 169 revisits), paper parameters with
-`ransac_min_inliers: 2` (the paper's Table 1), the default vocabulary. Ranges are over 4 or 5
+`ransac_min_inliers: 2` (the paper's Table 1), the default vocabulary. Ranges are over 4 to 6
 runs (see section 8); single values are one run. Time is the mean per query keyframe on an
 Apple laptop CPU.
 
@@ -168,7 +168,7 @@ Apple laptop CPU.
 | dbow | 49 | 500 | true | 0.83-0.84 | 0.69-0.72 | 0.83-0.87 | 171 |
 | dbow | 49 | 1000 | false | 0.77 | 0.56 | 0.74 | 241 |
 | dbow | 49 | 1000 | true | 0.83 | 0.65 | 0.84 | 490 |
-| dbow | **210** | 500 | false | 0.82-0.83 | 0.65-0.67 | 0.84-0.86 | 93 |
+| dbow | **210** | 500 | false | 0.82-0.84 | 0.65-0.70 | 0.84-0.88 | 93 |
 | dbow | 210 | 500 | true | 0.84-0.85 | 0.70-0.73 | 0.87-0.88 | 189 |
 | dbow | 210 | 1000 | false | 0.79 | 0.62 | 0.84 | 259 |
 | dbow | 210 | 1000 | true | 0.83 | 0.67 | 0.87 | 508 |
@@ -220,6 +220,6 @@ defaults.
 
 RANSAC in `psv_bev_loop.hpp` seeds its random generator from the clock. Two runs on the same
 features can therefore differ by a few detections near the acceptance limits. For example, on
-MulRan Riverside02 five runs of `config/paper_agricontrol2025.yaml` gave between 216 and 225
+MulRan Riverside02 six runs of `config/paper_agricontrol2025.yaml` gave between 216 and 225
 detections (dbow). To compare methods, run several times, or compare `average_precision`,
 which moves less than individual counts.
