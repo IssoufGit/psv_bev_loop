@@ -86,6 +86,11 @@ struct Config {
 
     // Maximum number of ORB keypoints per layer image. The paper and the vocabulary use 500.
     int num_orb_features = NUM_ORB_FEATURES;
+
+    // RANSAC iterations per layer. Each iteration fits a transform to 2 random matches. If a
+    // fraction w of the matches is correct, N iterations find an all-correct pair with
+    // probability P = 1 - (1 - w^2)^N; with N = 210, P >= 0.99 for w >= 0.15.
+    int ransac_iterations = 210;
 };
 
 template <typename PointT>
@@ -658,12 +663,10 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
         allDstPoints.emplace_back(keypoints2[match.trainIdx].pt.x, keypoints2[match.trainIdx].pt.y);
     }
 
-    // Compute the number of iterations
-    const float inlierRatio = 0.3f;
-    const float desiredProbability = 0.99f; // desire inlier probability
-    const int sampleSize = 2;               // Minimal sample size for 2D rigid transformation
+    // Number of iterations (see Config::ransac_iterations)
+    const int sampleSize = 2; // Minimal sample size for 2D rigid transformation
     const float pixelDistanceThresholdSq = 5.0f * 5.0f;
-    const int maxIterations = computeRansacIterations(inlierRatio, desiredProbability, sampleSize);
+    const int maxIterations = config_.ransac_iterations;
 
     // Variables to store the best transformation and inliers
     Eigen::Affine2f bestTransform;
@@ -796,11 +799,9 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
         allDstPoints.emplace_back(x2, y2);
     }
 
-    // Compute the number of iterations
-    const float inlierRatio = 0.3f;
-    const float desiredProbability = 0.99f; // desire inlier probability
-    const int sampleSize = 2;               // Minimal sample size for 2D rigid transformation
-    const int maxIterations = computeRansacIterations(inlierRatio, desiredProbability, sampleSize);
+    // Number of iterations (see Config::ransac_iterations)
+    const int sampleSize = 2; // Minimal sample size for 2D rigid transformation
+    const int maxIterations = config_.ransac_iterations;
 
     // Variables to store the best transformation and inliers
     Eigen::Affine2f bestTransform;
@@ -940,11 +941,9 @@ PSV_BEV_LOOP::ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoint
         allDstPoints.emplace_back(x2, y2);
     }
 
-    // Compute the number of iterations
-    const float inlierRatio = 0.3f;
-    const float desiredProbability = 0.99f; // desire inlier probability
-    const int sampleSize = 2;               // Minimal sample size for 2D rigid transformation
-    const int maxIterations = computeRansacIterations(inlierRatio, desiredProbability, sampleSize);
+    // Number of iterations (see Config::ransac_iterations)
+    const int sampleSize = 2; // Minimal sample size for 2D rigid transformation
+    const int maxIterations = config_.ransac_iterations;
 
     // Variables to store the best transformation and inliers
     Eigen::Affine2f bestTransform;
