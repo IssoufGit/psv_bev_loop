@@ -12,4 +12,5 @@ dependencies:
   - pcl              # needs VTK, which brings its own Python into this environment (unused)
   - eigen=3.4
   - libboost-devel
+  - pkg-config         # so CMake does not use a pkg-config from outside the environment
   - llvm-openmp        # OpenMP for clang
