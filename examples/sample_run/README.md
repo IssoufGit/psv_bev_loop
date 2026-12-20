@@ -1,17 +1,15 @@
 # Sample run
 
 The output of one `psv_eval` run per backend on MulRan Riverside02 (373 keyframes, 169 of
-them revisits), with `config/paper_agricontrol2025.yaml` and the default vocabulary. It
-shows what the tools write without downloading MulRan. It was made with the commands of
-[docs/reproducing_the_paper.md](../../docs/reproducing_the_paper.md), section 1:
+them revisits), with the default parameters except `ransac_min_inliers: 2`, and the default
+vocabulary. It shows what the tools write without downloading MulRan. It was made with the
+commands of [docs/reproducing_the_paper.md](../../docs/reproducing_the_paper.md), section 1:
 
 ```bash
-build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
-    --backend dbow --out Riverside02_paper_dbow
-build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
-    --backend hbst --out Riverside02_paper_hbst
-python3 scripts/plot_pr.py Riverside02_paper_dbow Riverside02_paper_hbst --labels BoW HBST \
-    --title "MulRan Riverside02, config/paper_agricontrol2025.yaml" --out pr.png
+build/tools/psv_eval --features work/Riverside02 --config tau2.yaml --backend dbow --out Riverside02_dbow
+build/tools/psv_eval --features work/Riverside02 --config tau2.yaml --backend hbst --out Riverside02_hbst
+python3 scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
+    --title "MulRan Riverside02" --out pr.png
 ```
 
 | | max F1 (at inlier threshold) | recall at 100% precision | average precision |
@@ -41,5 +39,5 @@ Riverside02 to `work/Riverside02` (docs/reproducing_the_paper.md), `psv_score` r
 sample run with other settings, for example:
 
 ```bash
-build/tools/psv_score --run examples/sample_run/Riverside02_paper_dbow --distance 10 --out results/d10
+build/tools/psv_score --run examples/sample_run/Riverside02_dbow --distance 10 --out results/d10
 ```

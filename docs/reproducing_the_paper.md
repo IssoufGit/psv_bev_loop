@@ -6,18 +6,21 @@ figures.
 
 ## 1. Run it
 
-Build the tools (README, "Installation"), get the MulRan Riverside02 ROS 2 bag, then:
+Build the tools (README, "Installation"), get the MulRan Riverside02 ROS 2 bag, then run
+the commands below. They use the defaults of `config/psv_config.yaml`, except tau = 2
+(`verification.ransac_min_inliers`), the value of Table 1. `tau2.yaml` sets only that key;
+the others keep their default.
 
 ```bash
 python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
-build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02 \
-    --config config/paper_agricontrol2025.yaml
-build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
-    --backend dbow --out results/Riverside02_paper_dbow
-build/tools/psv_eval --features work/Riverside02 --config config/paper_agricontrol2025.yaml \
-    --backend hbst --out results/Riverside02_paper_hbst
-python3 scripts/plot_pr.py results/Riverside02_paper_dbow results/Riverside02_paper_hbst \
-    --labels BoW HBST --out results/Riverside02_paper.png
+build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02
+printf '%%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 2\n' > tau2.yaml
+build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
+    --backend dbow --out results/Riverside02_dbow
+build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
+    --backend hbst --out results/Riverside02_hbst
+python3 scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst \
+    --labels BoW HBST --out results/Riverside02_pr.png
 ```
 
 `psv_eval` uses `vocab/sv_vocab.dbow` by default and warns that it was trained on BEV images
@@ -26,7 +29,7 @@ with other parameters (section 4).
 ## 2. Results
 
 TP / FP / FN at four of the 50 thresholds. `Threshold` is the minimum number of inliers
-summed over the agreeing layers, as in the paper's figures. The ranges for this repository
+summed over the agreeing layers (docs/evaluation.md). The ranges for this repository
 are over six runs; one of them is the sample run in `examples/sample_run/`.
 
 | Threshold | BoW, paper | BoW, this repo | HBST, paper | HBST, this repo |
@@ -57,9 +60,8 @@ tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST
 
 ## 3. Settings
 
-`config/paper_agricontrol2025.yaml` holds the settings.
-
-The paper (Section 4) states these parameters; their config keys:
+The defaults of `config/psv_config.yaml` are the parameters of the paper (Section 4), except
+tau, which section 1 sets to 2:
 
 | Paper | Meaning | Value | Config key |
 |---|---|---|---|
@@ -72,24 +74,12 @@ The paper (Section 4) states these parameters; their config keys:
 | n | scans per local map | 25 | `keyframes.scans_per_keyframe` |
 | l | distance threshold for a true loop | 25 m | `evaluation.distance_threshold` |
 
-For the settings the paper does not state, it uses:
-
-- 500 ORB features per layer (`bev.orb_features`).
-- Every nearest-neighbour ORB match goes to RANSAC: no pruning (`prune_matches: false`) and
-  no mutual-match filter (`cross_check_matches: false`). docs/evaluation.md (section 7)
-  describes and measures both options.
-- RANSAC with 210 iterations per layer (`ransac_iterations`) and a 1.5 m inlier distance;
-  range 100 m.
-- Local maps of 25 scans, 1 m apart, with 12 scans shared between consecutive maps;
-  exclusion window 5; a detection is a true loop within 25 m; thresholds 6 to 300 in 50
-  steps.
-- Vocabulary `vocab/sv_vocab.dbow`, trained on MulRan DCC01 and a forest trajectory, as the
-  paper describes. HBST does not use a vocabulary.
+The other settings are the defaults too; `config/psv_config.yaml` lists them.
 
 ## 4. The vocabulary's BEV parameters
 
 The vocabulary was trained on BEV images made with grid 0.25 m, range 50 m, layers
 0.5/1.5/2.5 m and coarse step 2.0 m. The evaluation uses the paper's 0.30 m, 100 m,
 0.5/1.0/1.0 m and 1.5 m. The paper's results were obtained with this combination, so the
-paper config keeps it, and `psv_eval` warns about it. For new work, train a vocabulary on
+defaults keep it, and `psv_eval` warns about it. For new work, train a vocabulary on
 features extracted with the configuration you evaluate with (README, step 2).

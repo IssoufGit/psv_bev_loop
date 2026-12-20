@@ -122,7 +122,7 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
 
 1. ORB descriptors of the query and the candidate are matched by Hamming distance (the
    number of differing bits out of 256): each query descriptor gets its nearest candidate
-   descriptor. All matches go to RANSAC, as in the paper. Two options, both off by default,
+   descriptor. All matches go to RANSAC. Two options, both off by default,
    change this (measured below):
    - `cross_check_matches: true` keeps a match only if the candidate descriptor's own
      nearest query descriptor is the same one (a mutual match).
@@ -147,18 +147,17 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
    that is a reflection, not a rotation, and the sign of the last column of `V` is flipped.
 4. A layer is trusted if it has more than `ransac_min_inliers` (20) inliers. At least two
    layers must be trusted. Their transforms must also agree within `layer_angle_tol_deg`
-   (9.74° = 0.17 rad, the paper's theta_th) in yaw and `layer_dist_tol` (1.25 m, the paper's
-   d_th) in translation. Different height layers see
-   different structures (ground, trunks, crowns), so their agreement is strong evidence of
-   a real match.
+   (9.74° = 0.17 rad) in yaw and `layer_dist_tol` (1.25 m) in translation. Different height
+   layers see different structures (ground, trunks, crowns), so their agreement is strong
+   evidence of a real match.
 5. The candidate's **inliers** are the sum over the agreeing layers. `detections.csv` also
    reports the estimated transform (`dx`, `dy`, `yaw_deg`). The local maps keep world-aligned
    axes, so for a true loop `dx, dy` is close to `p_q - p_j` and `yaw_deg` is close to 0.
 
 ### RANSAC iterations, matching options and feature count, measured
 
-MulRan Riverside02 (373 keyframes, 169 revisits), paper parameters with
-`ransac_min_inliers: 2` (the paper's Table 1), the default vocabulary. Ranges are over 4 to 6
+MulRan Riverside02 (373 keyframes, 169 revisits), default parameters except
+`ransac_min_inliers: 2`, the default vocabulary. Ranges are over 4 to 6
 runs (see section 8); single values are one run. Time is the mean per query keyframe on an
 Apple laptop CPU.
 
@@ -220,6 +219,6 @@ defaults.
 
 RANSAC in `psv_bev_loop.hpp` seeds its random generator from the clock. Two runs on the same
 features can therefore differ by a few detections near the acceptance limits. For example, on
-MulRan Riverside02 six runs of `config/paper_agricontrol2025.yaml` gave between 216 and 225
+MulRan Riverside02 six runs with `ransac_min_inliers: 2` gave between 216 and 225
 detections (dbow). To compare methods, run several times, or compare `average_precision`,
 which moves less than individual counts.
