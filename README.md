@@ -11,8 +11,9 @@ command-line tools that extract features, train a vocabulary, evaluate on a data
 the results.
 
 ## Quick start
+After installing the dependencies (next section):
 ```
-conda env create -f environment.yml && conda activate psv_bev_loop
+uv sync
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 examples/run_mulran.sh /path/to/MulRan/bags2/Riverside02 Riverside02
 ```
@@ -22,14 +23,43 @@ against the ground truth, and plots the precision-recall curves in
 `results/Riverside02_pr.png`. Each step is also a separate command, described below.
 
 ## Installation
-### Dependencies
-- OpenCV 4, PCL, Eigen 3.4, Boost, OpenMP
-- DBoW3 and srrg_hbst, both included in `thirdparty/` (see `thirdparty/README.md`)
-- For the scripts: Python 3 with numpy, matplotlib and `rosbags`
+The project has two parts with different dependencies:
+- **C++ tools and library**: OpenCV 4, PCL, Eigen 3.4, Boost and OpenMP, plus a C++17
+  compiler, CMake and Ninja. DBoW3 and srrg_hbst are included in `thirdparty/` (see
+  `thirdparty/README.md`).
+- **Python scripts** (`scripts/`): numpy, matplotlib and `rosbags`, listed in
+  `pyproject.toml`.
 
-`environment.yml` installs all of them with conda (tested on macOS arm64). On Ubuntu, the
-system packages `libopencv-dev libpcl-dev libeigen3-dev libboost-dev` provide the C++
-dependencies.
+uv installs Python packages only, so the C++ libraries come from the system package manager
+on Ubuntu and from conda-forge on macOS.
+
+### 1. C++ libraries
+**Ubuntu** (gcc provides OpenMP):
+```
+sudo apt install build-essential cmake ninja-build libopencv-dev libpcl-dev libeigen3-dev libboost-dev
+```
+**macOS** (tested on arm64): install conda (for example Miniforge), then
+```
+conda env create -f environment.yml && conda activate psv_bev_loop
+```
+`environment.yml` holds only the C++ libraries and build tools. Activate the environment
+before building. Homebrew's packages do not work: Homebrew ships OpenCV 5, and the code
+needs OpenCV 4.
+
+### 2. Python environment for the scripts
+Install uv (see https://docs.astral.sh/uv/getting-started/installation/), then, in the
+repository folder:
+```
+uv sync
+```
+This creates `.venv/` with the versions pinned in `uv.lock`. Run a script with
+`uv run scripts/<script>.py`; no activation is needed.
+
+### 3. Build
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+```
+The tools are in `build/tools/`. `ctest --test-dir build` runs the checks.
 
 ### Using the detector in your own code
 `include/psv_bev_loop.hpp` contains the whole method. Add the `include/` folder to your include
@@ -61,8 +91,7 @@ build/tools/psv_extract --dataset generic --input data/DCC01 --out work/DCC01 \
 `mulran-bag` (only when built with ROS 2). To use a MulRan ROS 2 bag without ROS, convert it
 first:
 ```
-pip install rosbags numpy
-python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/DCC01_bag data/DCC01
+uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/DCC01_bag data/DCC01
 ```
 
 ### 2. Train a vocabulary (optional): `psv_train_vocab`
@@ -102,10 +131,10 @@ evaluation and compares the result with the paper.
 
 ### 4. Plot: `scripts/plot_pr.py`
 ```
-scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out results/pr.png
+uv run scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out results/pr.png
 ```
 Draws the precision-recall curves of one or more runs and prints max F1 and recall at 100 %
-precision for each. Needs Python 3 and matplotlib.
+precision for each.
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
