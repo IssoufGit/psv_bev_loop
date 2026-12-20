@@ -12,14 +12,14 @@ the commands below. They use the defaults of `config/psv_config.yaml`, except ta
 the others keep their default.
 
 ```bash
-python3 scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
+uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
 build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02
 printf '%%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 2\n' > tau2.yaml
 build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
     --backend dbow --out results/Riverside02_dbow
 build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
     --backend hbst --out results/Riverside02_hbst
-python3 scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst \
+uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst \
     --labels BoW HBST --out results/Riverside02_pr.png
 ```
 

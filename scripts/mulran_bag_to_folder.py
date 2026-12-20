@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Convert a MulRan ROS 2 bag into the `generic` dataset folder used by the psv tools.
 
-No ROS installation is needed. The bag is read with the pure-Python `rosbags` package:
-    pip install rosbags numpy
+No ROS installation is needed. The bag is read with the pure-Python `rosbags` package,
+which `uv sync` installs (see pyproject.toml).
 
 Output (see docs/file_formats.md):
     <out>/poses.csv            scan,timestamp,x,y,z,qx,qy,qz,qw  (pose of the LiDAR in the world)
@@ -15,7 +15,7 @@ relative to the first LiDAR pose,
 where T_base_lidar is the MulRan extrinsic calibration of the Ouster sensor.
 
 Example:
-    python3 scripts/mulran_bag_to_folder.py /data/MulRan/bags2/DCC01 data/DCC01
+    uv run scripts/mulran_bag_to_folder.py /data/MulRan/bags2/DCC01 data/DCC01
 """
 
 import argparse
@@ -30,7 +30,7 @@ try:
     from rosbags.rosbag2 import Reader
     from rosbags.typesys import Stores, get_typestore
 except ImportError:
-    sys.exit("This script needs the 'rosbags' package:  pip install rosbags")
+    sys.exit("This script needs the 'rosbags' package. Run it with:  uv run scripts/mulran_bag_to_folder.py ...")
 
 
 def rot_x(a):

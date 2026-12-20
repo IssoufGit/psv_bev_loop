@@ -4,7 +4,7 @@
 Each input is a psv_eval run folder (its pr_curve.csv is read) or a pr_curve.csv file.
 Each point of a curve is one inlier threshold; see docs/evaluation.md.
 
-    scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out pr.png
+    uv run scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out pr.png
 """
 import argparse
 import csv
