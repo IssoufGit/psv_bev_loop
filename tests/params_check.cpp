@@ -1,5 +1,6 @@
-// Checks that config/psv_config.yaml matches the built-in defaults, that saveParams /
-// loadParams round-trip, and that typos and bad values are rejected.
+// Checks that config/psv_config.yaml matches the built-in defaults, that a file with only
+// some keys keeps the defaults for the others, that saveParams / loadParams round-trip, and
+// that typos and bad values are rejected.
 #include "psv/params.hpp"
 
 #include <cstdio>
@@ -56,19 +57,20 @@ bool throws(const std::string& yaml) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 && argc != 3) {
-        std::cerr << "usage: " << argv[0] << " <config/psv_config.yaml> [<config/paper_agricontrol2025.yaml>]\n";
+    if (argc != 2) {
+        std::cerr << "usage: " << argv[0] << " <config/psv_config.yaml>\n";
         return 2;
     }
     const psv::Params defaults;
     const psv::Params from_file = psv::loadParams(argv[1]);
     check(same(defaults, from_file), "config/psv_config.yaml differs from the built-in defaults");
 
-    if (argc == 3) { // the paper config must differ from the defaults only by tau = 2
-        psv::Params paper = defaults;
-        paper.verification.ransac_min_inliers = 2;
-        check(same(paper, psv::loadParams(argv[2])),
-              "config/paper_agricontrol2025.yaml differs from the defaults in more than ransac_min_inliers: 2");
+    { // a file with one key: everything else keeps its default
+        std::ofstream("params_check_partial.yaml") << "%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 2\n";
+        psv::Params expected = defaults;
+        expected.verification.ransac_min_inliers = 2;
+        check(same(expected, psv::loadParams("params_check_partial.yaml")), "partial file keeps the other defaults");
+        std::remove("params_check_partial.yaml");
     }
 
     psv::Params modified;

@@ -1,57 +1,47 @@
 %YAML 1.0
 ---
-# Parameters for psv_extract and psv_eval.
-#
-# The defaults are the parameters of the paper (PSV-LCD, IFAC AGRICONTROL 2025, Sec. 4), with
-# one exception: ransac_min_inliers is 20 here and 2 in the paper (see
-# config/paper_agricontrol2025.yaml). The paper's symbol is given next to each parameter. Keys you leave out keep their default value;
+# Parameters for psv_extract and psv_eval. Keys you leave out keep their default value;
 # misspelled keys are reported as errors. Every output folder gets a copy of the parameters
 # actually used (config.yaml).
+#
+# Table 1 of the paper (PSV-LCD, IFAC AGRICONTROL 2025) uses ransac_min_inliers (tau) = 2,
+# to compare with MapClosures.
 #
 # The first two sections mirror `Config` in include/psv_bev_loop.hpp. Use the same values
 # in your SLAM system, otherwise its BEV images will not match the vocabulary.
 
 bev:
-  # Pixel size of the bird's-eye-view (BEV) image [m]. Paper: r_f = 0.3 m.
+  # Pixel size of the bird's-eye-view (BEV) image [m].
   grid_step: 0.30
   # Points with |x| or |y| larger than this are ignored [m]. Together with grid_step this
   # sets the image size: 2 * max_range / grid_step pixels per side (667 with the defaults).
   max_range: 100.0
   # Thickness of each of the 3 height layers [m]. In every coarse cell, layers are stacked
   # upward from the lowest point zmin: [zmin, zmin+h1), [zmin+h1, zmin+h1+h2), ...
-  # Paper: h1 = 0.5 m, h2 = 1.0 m, h3 = 1.0 m.
   layer_heights: [0.5, 1.0, 1.0]
-  # Size of the coarse cells used to find the local ground height zmin [m]. Paper: r_c = 1.5 m.
+  # Size of the coarse cells used to find the local ground height zmin [m].
   layer_coarse_step: 1.5
-  # Maximum number of ORB keypoints detected per layer image. The paper and the shipped
-  # vocabularies use 500. More features cost time and did not help on Riverside02
-  # (docs/evaluation.md). Features and vocabulary should use the same value.
+  # Maximum number of ORB keypoints detected per layer image.
   orb_features: 500
 
 verification:
-  # A layer is trusted when its RANSAC pose has more inliers than this. This is the paper's
-  # tau, which is 2 in the paper (config/paper_agricontrol2025.yaml). 20 is the default of
-  # the header. The paper's figures sweep the summed inliers (evaluation section), not tau.
+  # A layer is trusted when its RANSAC pose has more inliers than this.
   ransac_min_inliers: 20
   # RANSAC inlier distance between matched keypoints, in metres on the ground.
   ransac_inlier_dist: 1.5
-  # RANSAC iterations per layer. Each fits a transform to 2 random matches; if a fraction w of
-  # the matches is correct, N iterations find a correct pair with probability 1 - (1 - w^2)^N,
-  # which is >= 0.99 for w >= 0.15 with N = 210 (docs/evaluation.md, section 7).
+  # RANSAC iterations per layer; docs/evaluation.md (section 7) explains the value.
   ransac_iterations: 210
   # The poses estimated from different layers must agree within these tolerances: yaw
-  # difference [deg] (paper: theta_th = 0.17 rad = 9.74 deg) and translation difference [m]
-  # (paper: d_th = 1.25 m). The header's own defaults are 10 deg and 1.5 m.
+  # difference [deg] and translation difference [m].
   layer_angle_tol_deg: 9.74
   layer_dist_tol: 1.25
   # Maximum Hamming distance for descriptor matches in the HBST tree (backend hbst only).
   hbst_hamming_threshold: 50
   # Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
-  # (d_min + d_max) / 2 of the layer's match distances. The paper did not prune (false).
+  # (d_min + d_max) / 2 of the layer's match distances.
   prune_matches: false
   # Keep a match only if the two descriptors are each other's nearest neighbour (mutual
-  # match). Not used in the paper (false). On Riverside02, true raised max F1 by ~0.04 and
-  # recall at 100% precision by ~0.10, at twice the matching cost (docs/evaluation.md).
+  # match). Doubles the matching time.
   cross_check_matches: false
 
 keyframes:
