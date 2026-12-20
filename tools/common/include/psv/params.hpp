@@ -24,7 +24,7 @@ struct BevParams {
 
 // Geometric verification of a loop candidate. Mirrors the remaining fields of `Config`.
 struct VerificationParams {
-    int ransac_min_inliers = 20;     // a layer needs more inliers than this (Config::ransacNumInliers)
+    int ransac_min_inliers = 2;      // a layer needs more inliers than this (Config::ransacNumInliers)
     float ransac_inlier_dist = 1.5f; // [m] RANSAC inlier distance (Config::inlierDistThSq = d^2)
     float layer_angle_tol_deg = 9.74f; // [deg] max yaw difference between layer poses (Config::angleTh)
     float layer_dist_tol = 1.25f;     // [m] max translation difference between layer poses (Config::distTh)

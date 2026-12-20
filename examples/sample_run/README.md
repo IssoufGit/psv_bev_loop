@@ -1,13 +1,12 @@
 # Sample run
 
 The output of one `psv_eval` run per backend on MulRan Riverside02 (373 keyframes, 169 of
-them revisits), with the default parameters except `ransac_min_inliers: 2`, and the default
-vocabulary. It shows what the tools write without downloading MulRan. It was made with the
+them revisits), with the default parameters and the default vocabulary. It shows what the tools write without downloading MulRan. It was made with the
 commands of [docs/reproducing_the_paper.md](../../docs/reproducing_the_paper.md), section 1:
 
 ```bash
-build/tools/psv_eval --features work/Riverside02 --config tau2.yaml --backend dbow --out Riverside02_dbow
-build/tools/psv_eval --features work/Riverside02 --config tau2.yaml --backend hbst --out Riverside02_hbst
+build/tools/psv_eval --features work/Riverside02 --backend dbow --out Riverside02_dbow
+build/tools/psv_eval --features work/Riverside02 --backend hbst --out Riverside02_hbst
 uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
     --title "MulRan Riverside02" --out pr.png
 ```

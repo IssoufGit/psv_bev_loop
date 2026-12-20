@@ -104,10 +104,10 @@ remain) and recall goes down. `pr_curve.csv` lists the counts for `inlier_thresh
   If the precision is 1 everywhere, AP equals the largest recall reached.
 
 ### Worked example (illustrative numbers)
-Take 10 keyframes, 6 of which have a revisit. At `tau = 20` the detector accepts 5 queries:
-4 within `d` of their match and 1 farther away. So TP = 4 and FP = 1. Of the 6 revisits, 4 were
-found. One of the remaining 2 belongs to the FP query, which counts only as FP. The other was
-missed, so FN = 1.
+Take 10 keyframes, 6 of which have a revisit. At some inlier threshold the detector accepts
+5 queries: 4 within `d` of their match and 1 farther away. So TP = 4 and FP = 1. Of the 6
+revisits, 4 were found. One of the remaining 2 belongs to the FP query, which counts only as
+FP. The other was missed, so FN = 1.
 
     precision = 4 / (4 + 1) = 0.80,  recall = 4 / (4 + 1) = 0.80,  F1 = 0.80.
 
@@ -145,7 +145,7 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
    `H = sum_i (a_i - a_bar)(b_i - b_bar)^T`. Maximising `trace(R H)` over rotations gives
    `R = V U^T`, where `H = U S V^T` is the singular value decomposition. If `det(R) < 0`,
    that is a reflection, not a rotation, and the sign of the last column of `V` is flipped.
-4. A layer is trusted if it has more than `ransac_min_inliers` (20) inliers. At least two
+4. A layer is trusted if it has more than `ransac_min_inliers` (2) inliers. At least two
    layers must be trusted. Their transforms must also agree within `layer_angle_tol_deg`
    (9.74° = 0.17 rad) in yaw and `layer_dist_tol` (1.25 m) in translation. Different height
    layers see different structures (ground, trunks, crowns), so their agreement is strong
@@ -156,8 +156,8 @@ Each BEV layer `l` (0, 1, 2) is handled separately:
 
 ### RANSAC iterations, matching options and feature count, measured
 
-MulRan Riverside02 (373 keyframes, 169 revisits), default parameters except
-`ransac_min_inliers: 2`, the default vocabulary. Ranges are over 4 to 6
+MulRan Riverside02 (373 keyframes, 169 revisits), default parameters, default
+vocabulary. Ranges are over 4 to 6
 runs (see section 8); single values are one run. Time is the mean per query keyframe on an
 Apple laptop CPU.
 
@@ -219,6 +219,6 @@ defaults.
 
 RANSAC in `psv_bev_loop.hpp` seeds its random generator from the clock. Two runs on the same
 features can therefore differ by a few detections near the acceptance limits. For example, on
-MulRan Riverside02 six runs with `ransac_min_inliers: 2` gave between 216 and 225
+MulRan Riverside02 six runs with the default parameters gave between 216 and 225
 detections (dbow). To compare methods, run several times, or compare `average_precision`,
 which moves less than individual counts.

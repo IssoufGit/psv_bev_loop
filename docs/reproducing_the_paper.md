@@ -7,18 +7,14 @@ figures.
 ## 1. Run it
 
 Build the tools (README, "Installation"), get the MulRan Riverside02 ROS 2 bag, then run
-the commands below. They use the defaults of `config/psv_config.yaml`, except tau = 2
-(`verification.ransac_min_inliers`), the value of Table 1. `tau2.yaml` sets only that key;
-the others keep their default.
+the commands below. They use the defaults of `config/psv_config.yaml`, which include tau = 2
+(`verification.ransac_min_inliers`), the value of Table 1.
 
 ```bash
 uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
 build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02
-printf '%%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 2\n' > tau2.yaml
-build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
-    --backend dbow --out results/Riverside02_dbow
-build/tools/psv_eval --features work/Riverside02 --config tau2.yaml \
-    --backend hbst --out results/Riverside02_hbst
+build/tools/psv_eval --features work/Riverside02 --backend dbow --out results/Riverside02_dbow
+build/tools/psv_eval --features work/Riverside02 --backend hbst --out results/Riverside02_hbst
 uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst \
     --labels BoW HBST --out results/Riverside02_pr.png
 ```
@@ -60,8 +56,7 @@ tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST
 
 ## 3. Settings
 
-The defaults of `config/psv_config.yaml` are the parameters of the paper (Section 4), except
-tau, which section 1 sets to 2:
+The defaults of `config/psv_config.yaml` are the parameters of the paper (Section 4):
 
 | Paper | Meaning | Value | Config key |
 |---|---|---|---|

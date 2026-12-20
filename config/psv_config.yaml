@@ -4,8 +4,8 @@
 # misspelled keys are reported as errors. Every output folder gets a copy of the parameters
 # actually used (config.yaml).
 #
-# Table 1 of the paper (PSV-LCD, IFAC AGRICONTROL 2025) uses ransac_min_inliers (tau) = 2,
-# to compare with MapClosures.
+# ransac_min_inliers (tau) = 2 is the value of Table 1 of the paper (PSV-LCD, IFAC
+# AGRICONTROL 2025), used there to compare with MapClosures.
 #
 # The first two sections mirror `Config` in include/psv_bev_loop.hpp. Use the same values
 # in your SLAM system, otherwise its BEV images will not match the vocabulary.
@@ -26,7 +26,7 @@ bev:
 
 verification:
   # A layer is trusted when its RANSAC pose has more inliers than this.
-  ransac_min_inliers: 20
+  ransac_min_inliers: 2
   # RANSAC inlier distance between matched keypoints, in metres on the ground.
   ransac_inlier_dist: 1.5
   # RANSAC iterations per layer; docs/evaluation.md (section 7) explains the value.

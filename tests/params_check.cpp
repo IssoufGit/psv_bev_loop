@@ -66,9 +66,9 @@ int main(int argc, char** argv) {
     check(same(defaults, from_file), "config/psv_config.yaml differs from the built-in defaults");
 
     { // a file with one key: everything else keeps its default
-        std::ofstream("params_check_partial.yaml") << "%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 2\n";
+        std::ofstream("params_check_partial.yaml") << "%YAML 1.0\n---\nverification:\n  ransac_min_inliers: 20\n";
         psv::Params expected = defaults;
-        expected.verification.ransac_min_inliers = 2;
+        expected.verification.ransac_min_inliers = 20;
         check(same(expected, psv::loadParams("params_check_partial.yaml")), "partial file keeps the other defaults");
         std::remove("params_check_partial.yaml");
     }
