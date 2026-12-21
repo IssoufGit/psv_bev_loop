@@ -37,7 +37,7 @@ RANSAC is randomly seeded, so a new run differs by a few detections
 
 docs/evaluation.md defines every number. The plots of both runs are `pr.png` (precision against
 recall), `pr_threshold.png` (precision and recall against the inlier threshold per layer) and
-`tp_threshold.png` (true positives against the inlier threshold).
+`tp_threshold.png` (true positives against the inlier threshold per layer).
 
 The paths in `eval_info.yaml` are relative to the repository root. After extracting
 Riverside02 to `work/Riverside02` (docs/reproducing_the_paper.md), `psv_score` re-scores a

@@ -71,7 +71,7 @@ The defaults of `config/psv_config.yaml` are the parameters of the paper (Sectio
 
 The other settings are the defaults too; `config/psv_config.yaml` lists them. One of them,
 `verification.ransac_min_inliers` (2), is the RANSAC minimum per layer during verification: a
-layer is used only if its pose has more than 2 inliers. It is not the paper's tau.
+layer is used only if its pose has more than 2 inliers.
 
 ## 4. The vocabulary's BEV parameters
 

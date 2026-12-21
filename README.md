@@ -21,7 +21,7 @@ This converts the MulRan ROS 2 bag and builds keyframes with their BEV features.
 detects loops with DBoW (using the vocabulary shipped in `vocab/`) and with HBST, scores them
 against the ground truth, and plots the precision-recall curves in
 `results/Riverside02_pr.png`, precision and recall against the inlier threshold per layer in
-`results/Riverside02_pr_threshold.png`, and the number of true positives against the inlier
+`results/Riverside02_pr_threshold.png`, and the number of true positives against the same
 threshold in `results/Riverside02_tp_threshold.png`. Each step is also a separate command,
 described below.
 
@@ -143,10 +143,10 @@ uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --la
     --out results/pr.png
 ```
 Draws the precision-recall curves of one or more runs and prints max F1 and recall at 100 %
-precision for each. Two other figures use the inlier threshold as x axis. `--vs-threshold`
-plots precision and recall against the threshold per layer, tau = threshold / 3 (a detection
-is verified on three BEV layers), as in the paper. `--tp-vs-threshold` plots the number of true
-positives (TP) against the summed threshold:
+precision for each. Two other figures use the inlier threshold per layer as x axis,
+tau = threshold / 3 (a detection is verified on three BEV layers), as in the paper:
+`--vs-threshold` plots precision and recall, `--tp-vs-threshold` the number of true positives
+(TP):
 ```
 uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --labels DBoW HBST \
     --vs-threshold --out results/pr_threshold.png

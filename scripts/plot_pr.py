@@ -8,7 +8,7 @@ Each point of a curve is one inlier threshold; see docs/evaluation.md.
 
 With --vs-threshold, precision and recall are plotted against tau = inlier threshold / 3, the
 threshold per BEV layer (a detection is verified on three layers), as in the paper; with
---tp-vs-threshold, the number of true positives (TP) is plotted against the inlier threshold.
+--tp-vs-threshold, the number of true positives (TP) is.
 """
 import argparse
 import csv
@@ -67,7 +67,7 @@ def main():
     mode.add_argument("--vs-threshold", action="store_true",
                       help="plot precision and recall against tau = inlier threshold / 3")
     mode.add_argument("--tp-vs-threshold", action="store_true",
-                      help="plot the number of true positives (TP) against the inlier threshold")
+                      help="plot the number of true positives (TP) against tau = inlier threshold / 3")
     args = ap.parse_args()
 
     if args.labels and len(args.labels) != len(args.inputs):
@@ -100,19 +100,19 @@ def main():
             precision_handles.append(hp)
             recall_handles.append(hr)
         elif args.tp_vs_threshold:
-            ax.plot([c["threshold"] for c in curve], [c["tp"] for c in curve], color=COLORS[i], lw=2,
-                    marker="o", ms=4, mec="white", mew=1, label=label)
+            ax.plot([c["threshold"] / NUM_LAYERS for c in curve], [c["tp"] for c in curve], color=COLORS[i],
+                    lw=2, marker="o", ms=4, mec="white", mew=1, label=label)
             tp_max = max([tp_max] + [c["tp"] for c in curve])
         else:
             pts.sort(key=lambda c: c["recall"])
             ax.plot([c["recall"] for c in pts], [c["precision"] for c in pts], color=COLORS[i], lw=2,
                     marker="o", ms=4, mec="white", mew=1, label=f"{label} (max F1 {best_f1:.2f})")
 
-    threshold_label = "Inlier threshold (summed inliers a detection needs)"
+    threshold_label = "Inlier threshold per layer  tau = threshold / 3"
     if args.vs_threshold:
         ax.set_ylim(0, 1.03)
         ax.set_xlim(left=0)
-        ax.set_xlabel("Inlier threshold per layer  tau = threshold / 3", color=TEXT)
+        ax.set_xlabel(threshold_label, color=TEXT)
         ax.set_ylabel("Precision, recall", color=TEXT)
     elif args.tp_vs_threshold:
         ax.set_ylim(0, tp_max * 1.05 + 1)
