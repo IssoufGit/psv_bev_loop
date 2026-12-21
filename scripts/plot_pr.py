@@ -4,9 +4,10 @@
 Each input is a psv_eval run folder (its pr_curve.csv is read) or a pr_curve.csv file.
 Each point of a curve is one inlier threshold; see docs/evaluation.md.
 
-    uv run scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out pr.png
+    uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --labels DBoW HBST --out pr.png
 
-With --vs-threshold, precision and recall are plotted against the inlier threshold instead.
+With --vs-threshold, precision and recall are plotted against the inlier threshold instead;
+with --tp-vs-threshold, the number of true positives (TP) is.
 """
 import argparse
 import csv
@@ -60,8 +61,11 @@ def main():
     ap.add_argument("--labels", nargs="+", help="legend labels, one per input (default: folder names)")
     ap.add_argument("--out", type=Path, help="image to write (.png, .pdf, .svg); default: show a window")
     ap.add_argument("--title", default="Loop closure precision-recall")
-    ap.add_argument("--vs-threshold", action="store_true",
-                    help="plot precision and recall against the inlier threshold")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--vs-threshold", action="store_true",
+                      help="plot precision and recall against the inlier threshold")
+    mode.add_argument("--tp-vs-threshold", action="store_true",
+                      help="plot the number of true positives (TP) against the inlier threshold")
     args = ap.parse_args()
 
     if args.labels and len(args.labels) != len(args.inputs):
@@ -77,6 +81,7 @@ def main():
     fig, ax = plt.subplots(figsize=(6.4, 5.2), dpi=150)
     print(f"{'curve':<28} {'max F1':>7} {'at inliers':>10} {'R@100%P':>8}")
     precision_handles, recall_handles = [], []
+    tp_max = 0
     for i, inp in enumerate(args.inputs):
         curve, path = read_curve(inp)
         label = args.labels[i] if args.labels else (inp.name if inp.is_dir() else path.parent.name or path.stem)
@@ -91,17 +96,28 @@ def main():
                             lw=2, ls="--", marker="o", ms=4, mec="white", mew=1, label=label)
             precision_handles.append(hp)
             recall_handles.append(hr)
+        elif args.tp_vs_threshold:
+            ax.plot([c["threshold"] for c in curve], [c["tp"] for c in curve], color=COLORS[i], lw=2,
+                    marker="o", ms=4, mec="white", mew=1, label=label)
+            tp_max = max([tp_max] + [c["tp"] for c in curve])
         else:
             pts.sort(key=lambda c: c["recall"])
             ax.plot([c["recall"] for c in pts], [c["precision"] for c in pts], color=COLORS[i], lw=2,
                     marker="o", ms=4, mec="white", mew=1, label=f"{label} (max F1 {best_f1:.2f})")
 
-    ax.set_ylim(0, 1.03)
+    threshold_label = "Inlier threshold (summed inliers a detection needs)"
     if args.vs_threshold:
+        ax.set_ylim(0, 1.03)
         ax.set_xlim(left=0)
-        ax.set_xlabel("Inlier threshold (summed inliers a detection needs)", color=TEXT)
+        ax.set_xlabel(threshold_label, color=TEXT)
         ax.set_ylabel("Precision, recall", color=TEXT)
+    elif args.tp_vs_threshold:
+        ax.set_ylim(0, tp_max * 1.05 + 1)
+        ax.set_xlim(left=0)
+        ax.set_xlabel(threshold_label, color=TEXT)
+        ax.set_ylabel("True positives (TP)", color=TEXT)
     else:
+        ax.set_ylim(0, 1.03)
         ax.set_xlim(0, 1.0)
         ax.set_xlabel("Recall  TP / (TP + FN)", color=TEXT)
         ax.set_ylabel("Precision  TP / (TP + FP)", color=TEXT)
@@ -119,6 +135,8 @@ def main():
                         frameon=False, labelcolor=TEXT)
         ax.add_artist(leg)
         ax.legend(handles=recall_handles, title="Recall", loc="lower right", frameon=False, labelcolor=TEXT)
+    elif args.tp_vs_threshold and len(args.inputs) > 1:
+        ax.legend(loc="lower left", frameon=False, labelcolor=TEXT)
     elif len(args.inputs) > 1:
         ax.legend(loc="lower left", frameon=False, labelcolor=TEXT)
     elif args.labels:
