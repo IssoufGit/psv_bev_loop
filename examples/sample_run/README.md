@@ -9,6 +9,10 @@ build/tools/psv_eval --features work/Riverside02 --backend dbow --out Riverside0
 build/tools/psv_eval --features work/Riverside02 --backend hbst --out Riverside02_hbst
 uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
     --title "MulRan Riverside02" --out pr.png
+uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
+    --title "MulRan Riverside02" --vs-threshold --out pr_threshold.png
+uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
+    --title "MulRan Riverside02" --tp-vs-threshold --out tp_threshold.png
 ```
 
 | | max F1 (at inlier threshold) | recall at 100% precision | average precision |
@@ -31,7 +35,9 @@ RANSAC is randomly seeded, so a new run differs by a few detections
 | `config.yaml` | the parameters of the run |
 | `eval_info.yaml` | tool version, date, inputs, backend, number of detections, run time |
 
-docs/evaluation.md defines every number. `pr.png` is the precision-recall plot of both runs.
+docs/evaluation.md defines every number. The plots of both runs are `pr.png` (precision against
+recall), `pr_threshold.png` (precision and recall against the inlier threshold) and
+`tp_threshold.png` (true positives against the inlier threshold).
 
 The paths in `eval_info.yaml` are relative to the repository root. After extracting
 Riverside02 to `work/Riverside02` (docs/reproducing_the_paper.md), `psv_score` re-scores a

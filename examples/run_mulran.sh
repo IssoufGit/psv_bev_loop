@@ -5,7 +5,8 @@
 #
 # Uses the shipped vocabulary (vocab/sv_vocab.dbow) and config/psv_config.yaml.
 # Outputs: data/<name>/ (converted scans), work/<name>/ (features),
-#          results/<name>_dbow/, results/<name>_hbst/, results/<name>_pr.png
+#          results/<name>_dbow/, results/<name>_hbst/,
+#          results/<name>_pr.png, results/<name>_pr_threshold.png, results/<name>_tp_threshold.png
 # Set BUILD to your build folder if it is not ./build. The Python scripts run with uv (README).
 set -euo pipefail
 
@@ -39,3 +40,7 @@ echo "== 3/4 detect loops and score"
 echo "== 4/4 plot"
 uv run scripts/plot_pr.py "results/${NAME}_dbow" "results/${NAME}_hbst" --labels DBoW HBST \
     --title "$NAME" --out "results/${NAME}_pr.png"
+uv run scripts/plot_pr.py "results/${NAME}_dbow" "results/${NAME}_hbst" --labels DBoW HBST \
+    --title "$NAME" --vs-threshold --out "results/${NAME}_pr_threshold.png"
+uv run scripts/plot_pr.py "results/${NAME}_dbow" "results/${NAME}_hbst" --labels DBoW HBST \
+    --title "$NAME" --tp-vs-threshold --out "results/${NAME}_tp_threshold.png"
