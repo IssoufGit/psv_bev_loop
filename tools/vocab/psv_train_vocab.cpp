@@ -39,7 +39,8 @@ int run(int argc, char** argv) {
     args.addOption("keyframe-step", "use every n-th keyframe of each sequence", "1");
     args.addFlag("overwrite", "replace an existing vocabulary file");
     args.setEpilog("example:\n"
-                   "  psv_train_vocab --features work/Riverside02 work/KAIST03 --out vocab/my_vocab.dbow\n\n"
+                   "  psv_train_vocab --features work/KAIST03 work/Sejong01 --out vocab/my_vocab.dbow\n"
+                   "  (two training inputs: the output folders of two psv_extract runs)\n\n"
                    "Writes <out> and a description <out without extension>.yaml (training data, sizes and\n"
                    "the BEV parameters it was trained with). All input folders must have been\n"
                    "extracted with the same BEV and keyframe parameters.");

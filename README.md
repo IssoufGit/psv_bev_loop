@@ -99,9 +99,10 @@ DBoW3 needs a vocabulary of "visual words" to search for loop candidates. `vocab
 (1000 words) is shipped and used by default. It was trained on MulRan DCC01 and a forest
 trajectory, the training data described in the paper (see `vocab/sv_vocab.yaml`). You can
 also train one from the features of one or more extracted sequences. Do not use the sequences
-you evaluate on:
+you evaluate on. Each folder given to `--features` is one training input (the output of one
+`psv_extract` run); here two sequences are combined:
 ```
-build/tools/psv_train_vocab --features work/Riverside02 work/KAIST03 --out vocab/my_vocab.dbow
+build/tools/psv_train_vocab --features work/KAIST03 work/Sejong01 --out vocab/my_vocab.dbow
 ```
 The tool also writes `vocab/my_vocab.yaml`, which records the training data, the number of words
 and the BEV parameters the vocabulary was trained with. Using the same BEV parameters to
