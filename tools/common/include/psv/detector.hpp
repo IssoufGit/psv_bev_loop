@@ -1,7 +1,7 @@
 // Thin wrapper around PSV_BEV_LOOP (include/psv_bev_loop.hpp) for the tools.
 //
-// Only detector.cpp includes psv_bev_loop.hpp, which keeps the tools' build fast; everything
-// else uses this interface. No algorithm is re-implemented here: every call forwards to the
+// Only detector.cpp includes psv_bev_loop.hpp (through psv/header_config.hpp), which keeps the
+// tools' build fast; everything else uses this interface. No algorithm is re-implemented here: every call forwards to the
 // header.
 #pragma once
 
