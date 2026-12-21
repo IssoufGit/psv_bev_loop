@@ -1510,15 +1510,19 @@ wheels = [
 ]
 
 [[package]]
-name = "psv-bev-loop-scripts"
+name = "psv-bev-loop"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.dev-dependencies]
+scripts = [
     { name = "rosbags" },
 ]
 
@@ -1526,8 +1530,10 @@ dependencies = [
 requires-dist = [
     { name = "matplotlib" },
     { name = "numpy" },
-    { name = "rosbags" },
 ]
+
+[package.metadata.requires-dev]
+scripts = [{ name = "rosbags" }]
 
 [[package]]
 name = "pyparsing"
