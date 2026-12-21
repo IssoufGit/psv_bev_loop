@@ -53,7 +53,7 @@ std::string backendName(Backend b) {
 }
 
 DetectionResult detectLoops(Backend backend, const Params& params, const std::vector<KeyframeFeatures>& features,
-                            const std::string& vocabulary, bool verbose) {
+                            const std::string& vocabulary, const Log& log) {
     const int n = static_cast<int>(features.size());
     const int W = params.evaluation.exclusion_window;
     DetectionResult result;
@@ -85,11 +85,11 @@ DetectionResult detectLoops(Backend backend, const Params& params, const std::ve
                 has[static_cast<std::size_t>(q)] = 1;
             }
             t.verify_ms = msSince(t0);
-            if (verbose) {
+            if (log.info) {
 #pragma omp critical
                 {
                     if (++done % 50 == 0)
-                        std::cout << "  " << done << "/" << n << " queries\n" << std::flush;
+                        log.say("  " + std::to_string(done) + "/" + std::to_string(n) + " queries");
                 }
             }
         }
@@ -109,8 +109,8 @@ DetectionResult detectLoops(Backend backend, const Params& params, const std::ve
                 has[static_cast<std::size_t>(q)] = 1;
             }
             t.verify_ms = msSince(t0);
-            if (verbose && (q + 1) % 50 == 0)
-                std::cout << "  " << q + 1 << "/" << n << " queries\n" << std::flush;
+            if ((q + 1) % 50 == 0)
+                log.say("  " + std::to_string(q + 1) + "/" + std::to_string(n) + " queries");
         }
     }
     for (int q = 0; q < n; ++q)

@@ -4,6 +4,7 @@
 
 #include "psv/detector.hpp"
 #include "psv/keyframe.hpp"
+#include "psv/log.hpp"
 #include "psv/params.hpp"
 
 #include <string>
@@ -41,9 +42,9 @@ struct DetectionResult {
 //  - HBST: keyframes are matched and added one by one, in order (the HBST tree only knows
 //    earlier keyframes). The header excludes candidates within 5 of q; we also apply W.
 // Among the verified candidates with q - j > W, the one with the most inliers is kept.
-// `vocabulary` is only used by the DBoW backend.
+// `vocabulary` is only used by the DBoW backend. Progress ("50/373 queries") goes to `log`.
 DetectionResult detectLoops(Backend backend, const Params& params, const std::vector<KeyframeFeatures>& features,
-                            const std::string& vocabulary, bool verbose);
+                            const std::string& vocabulary, const Log& log = {});
 
 void writeDetectionsCsv(const std::string& path, const std::vector<Detection>& detections);
 std::vector<Detection> readDetectionsCsv(const std::string& path);

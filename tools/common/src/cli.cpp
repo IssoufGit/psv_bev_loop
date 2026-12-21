@@ -1,4 +1,5 @@
 #include "psv/cli.hpp"
+#include "psv/log.hpp"
 
 #include <ctime>
 #include <iostream>
@@ -163,6 +164,13 @@ std::string isoTimeNow() {
     char buf[32];
     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
     return buf;
+}
+
+Log consoleLog() {
+    Log log;
+    log.info = [](const std::string& line) { std::cout << line << "\n" << std::flush; };
+    log.warning = [](const std::string& line) { std::cerr << "warning: " << line << "\n"; };
+    return log;
 }
 
 } // namespace psv
