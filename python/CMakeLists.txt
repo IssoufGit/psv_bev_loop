@@ -6,8 +6,9 @@ find_package(nanobind CONFIG REQUIRED)
 nanobind_add_module(_core STABLE_ABI NB_STATIC
   src/module.cpp
   src/bind_pipeline.cpp
+  src/bind_core.cpp
 )
-target_link_libraries(_core PRIVATE psv_tools_common)
+target_link_libraries(_core PRIVATE psv_tools_common psv_bev_loop::psv_bev_loop)
 
 # Find the C++ libraries (OpenCV, PCL, ... from apt or conda) where they were at build time,
 # without setting LD_LIBRARY_PATH / DYLD_LIBRARY_PATH.
