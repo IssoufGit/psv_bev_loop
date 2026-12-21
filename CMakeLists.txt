@@ -29,7 +29,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # needed later for the Python module
 # ---------------------------------------------------------------------------
 # Dependencies of the header-only loop closure (include/psv_bev_loop.hpp)
 # ---------------------------------------------------------------------------
-find_package(OpenCV REQUIRED COMPONENTS core imgproc features2d highgui imgcodecs)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc features2d imgcodecs)
 find_package(PCL REQUIRED COMPONENTS common io)
 find_package(Eigen3 REQUIRED)
 find_package(Boost REQUIRED)        # header-only use (boost::optional)
@@ -89,6 +89,9 @@ if(PSV_BUILD_TESTS)
     psv_dbow3 psv_hbst ${OpenCV_LIBS} ${PCL_COMMON_LIBRARIES} Eigen3::Eigen Boost::boost)
   target_compile_definitions(psv_header_check_serial PRIVATE ${PCL_DEFINITIONS})
   add_test(NAME header_check_serial COMMAND psv_header_check_serial)
+  add_executable(psv_verification_check tests/verification_check.cpp)
+  target_link_libraries(psv_verification_check PRIVATE psv_bev_loop::psv_bev_loop)
+  add_test(NAME verification_check COMMAND psv_verification_check)
 
   if(PSV_BUILD_TOOLS)
     add_executable(psv_params_check tests/params_check.cpp)
