@@ -61,4 +61,6 @@ evaluation:
   # The precision-recall curve sweeps the minimum number of inliers a detection needs.
   inlier_threshold_min: 6
   inlier_threshold_max: 300
+  # Number of points on the precision-recall curve: thresholds evenly spaced from min to max
+  # (6, 12, ..., 300 with the defaults). Detection is not affected.
   inlier_threshold_count: 50
