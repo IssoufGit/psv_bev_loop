@@ -31,7 +31,7 @@ scans are at least `scan_spacing = 1 m` apart. So on a straight road, keyframe `
 13 m from keyframe `q`, which is closer than `d = 25 m`. Without the window, nearly every
 keyframe would have a "loop" with the keyframe just before it: trivial matches, not loop
 closures. With `W = 5`, a candidate must be at least 6 keyframes older. When driving straight
-that is about 6 x 13 = 78 m back (illustrative number), so the place really has to be revisited.
+that is about 6 x 13 = 78 m back, so the place really has to be revisited.
 
 ## 3. Ground truth
 
