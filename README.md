@@ -127,7 +127,7 @@ build/tools/psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01
 [examples/sample_run/](examples/sample_run/) holds the output of one run per backend on MulRan
 Riverside02, with a description of each file.
 [docs/reproducing_the_paper.md](docs/reproducing_the_paper.md) shows how to rerun the paper's
-evaluation and compares the result with the paper.
+evaluation.
 
 ### 4. Plot: `scripts/plot_pr.py`
 ```
@@ -140,7 +140,7 @@ precision for each.
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Citation
-If you use this code in your research, please cite our paper (and leave a star):
+If you use this code in your research or experimental work, please cite our paper (and leave a star):
 
 ```
 @article{psv_lcd,
