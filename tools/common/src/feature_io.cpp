@@ -111,6 +111,19 @@ void saveBevImages(const fs::path& dir, int keyframe_id, const KeyframeFeatures&
     }
 }
 
+bool loadBevImages(const fs::path& dir, int keyframe_id, KeyframeFeatures& features) {
+    std::array<cv::Mat, kNumLayers> bev;
+    for (int l = 0; l < kNumLayers; ++l) {
+        char name[48];
+        std::snprintf(name, sizeof(name), "kf_%06d_l%d.png", keyframe_id, l);
+        bev[l] = cv::imread((dir / name).string(), cv::IMREAD_UNCHANGED);
+        if (bev[l].empty())
+            return false;
+    }
+    features.bev = bev;
+    return true;
+}
+
 ExtractedSequence::ExtractedSequence(const fs::path& root)
     : root_(root) {
     const fs::path csv = root / "keyframes.csv";

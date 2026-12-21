@@ -30,6 +30,10 @@ KeyframeFeatures loadFeatures(const std::string& path); // bev images are left e
 // Writes bev/kf_<id>_l<layer>.png (lossless 8-bit) for each layer.
 void saveBevImages(const std::filesystem::path& dir, int keyframe_id, const KeyframeFeatures& features);
 
+// Reads the images written by saveBevImages into features.bev. Returns false (and leaves
+// features.bev unchanged) if they are not all there.
+bool loadBevImages(const std::filesystem::path& dir, int keyframe_id, KeyframeFeatures& features);
+
 // File names inside an extracted sequence folder.
 std::string featureFileName(int keyframe_id); // "kf_000123.yml.gz"
 

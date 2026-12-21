@@ -50,6 +50,12 @@ public:
     // --- Geometric verification (PSV_BEV_LOOP::geometricVerification) -----------------------
     std::optional<Verification> verify(const KeyframeFeatures& query, const KeyframeFeatures& candidate) const;
 
+    // The same verification, and for each layer an image of its RANSAC inlier matches: the query
+    // BEV image on the left, the candidate's on the right. An image is left empty if one of the
+    // two BEV images is missing. (PSV_BEV_LOOP::geometricVerificationAndDraw)
+    std::optional<Verification> verifyAndDraw(const KeyframeFeatures& query, const KeyframeFeatures& candidate,
+                                              std::array<cv::Mat, kNumLayers>& match_images) const;
+
     // Empty the DBoW database and the HBST tree (the vocabulary stays loaded).
     void clear();
 

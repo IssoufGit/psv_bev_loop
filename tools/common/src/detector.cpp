@@ -88,10 +88,9 @@ std::vector<int> Detector::hbstMatchAndAdd(int id, const KeyframeFeatures& featu
     return ids;
 }
 
-std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
-                                             const KeyframeFeatures& candidate) const {
-    const auto result = impl_->lcd.geometricVerification(query.descriptors, candidate.descriptors,
-                                                         query.keypoints, candidate.keypoints);
+namespace {
+
+std::optional<Verification> toVerification(const boost::optional<std::pair<Eigen::Affine2f, int>>& result) {
     if (!result)
         return std::nullopt;
     const Eigen::Affine2f& T = result->first;
@@ -101,6 +100,21 @@ std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
     v.dy = T.translation().y();
     v.yaw_deg = std::atan2(T.linear()(1, 0), T.linear()(0, 0)) * 180.0f / static_cast<float>(M_PI);
     return v;
+}
+
+} // namespace
+
+std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
+                                             const KeyframeFeatures& candidate) const {
+    return toVerification(impl_->lcd.geometricVerification(query.descriptors, candidate.descriptors,
+                                                           query.keypoints, candidate.keypoints));
+}
+
+std::optional<Verification> Detector::verifyAndDraw(const KeyframeFeatures& query, const KeyframeFeatures& candidate,
+                                                    std::array<cv::Mat, kNumLayers>& match_images) const {
+    return toVerification(impl_->lcd.geometricVerificationAndDraw(query.descriptors, candidate.descriptors,
+                                                                  query.keypoints, candidate.keypoints, query.bev,
+                                                                  candidate.bev, match_images));
 }
 
 void Detector::clear() {
