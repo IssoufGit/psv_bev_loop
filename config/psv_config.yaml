@@ -7,8 +7,8 @@
 # ransac_min_inliers (tau) = 2 is the value of Table 1 of the paper (PSV-LCD, IFAC
 # AGRICONTROL 2025), used there to compare with MapClosures.
 #
-# The first two sections mirror `Config` in include/psv_bev_loop.hpp. Use the same values
-# in your SLAM system, otherwise its BEV images will not match the vocabulary.
+# The `bev` parameters used to train a vocabulary are recorded in its .yaml file (see
+# README, step 2).
 
 bev:
   # Pixel size of the bird's-eye-view (BEV) image [m].
