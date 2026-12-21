@@ -2,17 +2,7 @@
 // synthetic cloud and runs ORB on them. If this builds, the dependencies are set up
 // correctly for using psv_bev_loop.hpp in your own project.
 // The program has a second source file that includes the header too (header_second_tu.cpp).
-//
-// psv_bev_loop.hpp uses a few standard headers and OpenMP without including them itself,
-// so they must come first.
-#include <omp.h>
-
-#include <chrono>
-#include <iostream>
-#include <mutex>
-#include <random>
-#include <set>
-
+// psv_header_check_serial builds the same program without OpenMP.
 #include "psv_bev_loop.hpp"
 
 int secondTranslationUnitOrbFeatures(); // tests/header_second_tu.cpp

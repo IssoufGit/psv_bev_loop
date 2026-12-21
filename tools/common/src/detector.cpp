@@ -1,14 +1,4 @@
 // The only source file of the tools that includes psv_bev_loop.hpp (see detector.hpp).
-
-// psv_bev_loop.hpp uses these without including them itself.
-#include <omp.h>
-
-#include <chrono>
-#include <iostream>
-#include <mutex>
-#include <random>
-#include <set>
-
 #include "psv_bev_loop.hpp"
 
 #include "psv/detector.hpp"

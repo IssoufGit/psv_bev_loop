@@ -23,9 +23,29 @@
 #ifndef _PSV_BEV_LOOP_H_
 #define _PSV_BEV_LOOP_H_
 
+#include <algorithm>
 #include <array>
-
+#include <chrono>
+#include <cmath>
 #include <cstddef>
+#include <exception>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Built without OpenMP, the "#pragma omp" lines are ignored and the code runs on one thread.
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include <pcl/pcl_base.h>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
@@ -47,6 +67,15 @@
 #include <DBoW3.h>
 
 constexpr int NUM_LAYERS = 3;
+
+// Index of the calling thread in an OpenMP parallel loop (0 without OpenMP).
+inline int psvThreadNum() {
+#ifdef _OPENMP
+    return omp_get_thread_num();
+#else
+    return 0;
+#endif
+}
 constexpr int NUM_ORB_FEATURES = 500;
 
 static constexpr int descriptor_size_bits_ = 256;
@@ -1217,7 +1246,7 @@ inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricV
             optimalTransform = ransacResult.first;
             inlierIndices = ransacResult.second;
         } catch (...) {
-            exceptions[omp_get_thread_num()] = std::current_exception();
+            exceptions[psvThreadNum()] = std::current_exception();
         }
 
         inlierMatches[layer_id] = inlierIndices;
@@ -1484,7 +1513,7 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
             if (sum_vals > 1e-12) {
                 sv = lambda3 / sum_vals;
             }
-            int n = omp_get_thread_num();
+            int n = psvThreadNum();
             min_sv[n] = std::min(min_sv[n], sv);
             max_sv[n] = std::max(max_sv[n], sv);
             output_tmp.at<float>(row, col) = sv;

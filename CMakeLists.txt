@@ -33,7 +33,7 @@ find_package(OpenCV REQUIRED COMPONENTS core imgproc features2d highgui imgcodec
 find_package(PCL REQUIRED COMPONENTS common io)
 find_package(Eigen3 REQUIRED)
 find_package(Boost REQUIRED)        # header-only use (boost::optional)
-find_package(OpenMP REQUIRED)       # the header calls omp_get_thread_num()
+find_package(OpenMP REQUIRED)       # the header runs its loops in parallel
 
 # ---------------------------------------------------------------------------
 # Vendored third-party code (see thirdparty/README.md)
@@ -80,6 +80,15 @@ if(PSV_BUILD_TESTS)
   add_executable(psv_header_check tests/header_check.cpp tests/header_second_tu.cpp)
   target_link_libraries(psv_header_check PRIVATE psv_bev_loop::psv_bev_loop)
   add_test(NAME header_check COMMAND psv_header_check)
+  # The same program without OpenMP: the header must build and run on one thread.
+  # (Only PCL common is linked: PCL io brings OpenMP with it.)
+  add_executable(psv_header_check_serial tests/header_check.cpp tests/header_second_tu.cpp)
+  target_include_directories(psv_header_check_serial SYSTEM PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include ${PCL_INCLUDE_DIRS})
+  target_link_libraries(psv_header_check_serial PRIVATE
+    psv_dbow3 psv_hbst ${OpenCV_LIBS} ${PCL_COMMON_LIBRARIES} Eigen3::Eigen Boost::boost)
+  target_compile_definitions(psv_header_check_serial PRIVATE ${PCL_DEFINITIONS})
+  add_test(NAME header_check_serial COMMAND psv_header_check_serial)
 
   if(PSV_BUILD_TOOLS)
     add_executable(psv_params_check tests/params_check.cpp)
