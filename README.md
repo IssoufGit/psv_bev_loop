@@ -143,8 +143,9 @@ Prints max F1 and recall at 100 % precision of one or more runs, and draws three
 the `--out` folder: `pr.png` (precision against recall), `pr_threshold.png` (precision and
 recall against the inlier threshold) and `tp_threshold.png` (the number of true positives
 against the inlier threshold). The last two use the threshold per layer, tau = threshold / 3
-(a detection is verified on three BEV layers), as in the paper. `--format pdf` or `svg`
-writes vector images.
+(a detection is verified on three BEV layers), as in the paper. The figures are sized for one
+column of a two-column paper, with Computer Modern fonts. `--format pdf` or `svg` writes vector
+images; `--format pgf` writes PGF files to `\input` in a LaTeX document (needs LaTeX).
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
