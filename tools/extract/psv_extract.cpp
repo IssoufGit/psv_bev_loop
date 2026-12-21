@@ -43,7 +43,8 @@ int run(int argc, char** argv) {
     args.addOption("pose-topic", "mulran-bag: ground-truth pose topic", "/gt");
     args.addOption("storage-id", "mulran-bag: rosbag2 storage plugin", "sqlite3");
     args.setEpilog("example:\n"
-                   "  psv_extract --dataset generic --input data/DCC01 --out work/DCC01 --config config/psv_config.yaml\n"
+                   "  psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02 \\\n"
+                   "      --config config/psv_config.yaml\n"
                    "\nSee docs/file_formats.md for the input and output formats.");
     int exit_code = 0;
     if (!args.parse(argc, argv, exit_code))

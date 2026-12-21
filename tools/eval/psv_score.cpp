@@ -22,7 +22,8 @@ int run(int argc, char** argv) {
     args.addOption("out", "where to write ground_truth.csv, pr_curve.csv, summary.yaml (default: --run)");
     args.addOption("distance", "distance threshold d [m] (default: from the run's config.yaml)");
     args.addOption("window", "exclusion window W [keyframes] (default: from the run's config.yaml)");
-    args.setEpilog("example:\n  psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01_dbow/d10");
+    args.setEpilog("example:\n"
+                   "  psv_score --run results/Riverside02_dbow --distance 10 --out results/Riverside02_dbow/d10");
     int exit_code = 0;
     if (!args.parse(argc, argv, exit_code))
         return exit_code;

@@ -84,14 +84,14 @@ live in one file, `config/psv_config.yaml`. Input and output formats are describ
 This reads a sequence of LiDAR scans and their poses, merges consecutive scans into keyframes
 (local maps), and saves the BEV images' ORB features of each keyframe.
 ```
-build/tools/psv_extract --dataset generic --input data/DCC01 --out work/DCC01 \
+build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02 \
     --config config/psv_config.yaml [--save-bev]
 ```
 `--dataset` is `generic` (a `poses.csv` and a `clouds/` folder), `oxford-forest`, or
 `mulran-bag` (only when built with ROS 2). To use a MulRan ROS 2 bag without ROS, convert it
 first:
 ```
-uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/DCC01_bag data/DCC01
+uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02_bag data/Riverside02
 ```
 
 ### 2. Train a vocabulary (optional): `psv_train_vocab`
@@ -115,8 +115,8 @@ they differ. The shipped vocabulary was trained with BEV settings other than the
 Every keyframe is used as a query against the earlier keyframes. The best verified candidate
 is compared with the ground-truth positions:
 ```
-build/tools/psv_eval --features work/DCC01 --backend dbow --vocab vocab/sv_vocab.dbow \
-    --out results/DCC01_dbow
+build/tools/psv_eval --features work/Riverside02 --backend dbow --vocab vocab/sv_vocab.dbow \
+    --out results/Riverside02_dbow
 ```
 The run folder contains `detections.csv` (raw detections), `ground_truth.csv`, `pr_curve.csv`
 (TP/FP/FN, precision, recall and F1 for each inlier threshold), `summary.yaml` (max F1, recall at
@@ -125,7 +125,8 @@ the HBST tree instead of DBoW and needs no vocabulary.
 
 To score the same detections with another distance threshold, without detecting again:
 ```
-build/tools/psv_score --run results/DCC01_dbow --distance 10 --out results/DCC01_dbow/d10
+build/tools/psv_score --run results/Riverside02_dbow --distance 10 \
+    --out results/Riverside02_dbow/d10
 ```
 [docs/evaluation.md](docs/evaluation.md) defines every number and explains how they are derived.
 [examples/sample_run/](examples/sample_run/) holds the output of one run per backend on MulRan
@@ -135,7 +136,8 @@ evaluation.
 
 ### 4. Plot: `scripts/plot_pr.py`
 ```
-uv run scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out results/pr.png
+uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --labels DBoW HBST \
+    --out results/pr.png
 ```
 Draws the precision-recall curves of one or more runs and prints max F1 and recall at 100 %
 precision for each.

@@ -78,7 +78,8 @@ int run(int argc, char** argv) {
     args.addFlag("overwrite", "replace the results of an earlier run in --out");
     args.addFlag("quiet", "less progress output");
     args.setEpilog("example:\n"
-                   "  psv_eval --features work/DCC01 --backend dbow --vocab vocab/sv_vocab.dbow --out results/DCC01_dbow");
+                   "  psv_eval --features work/Riverside02 --backend dbow --vocab vocab/sv_vocab.dbow \\\n"
+                   "      --out results/Riverside02_dbow");
     int exit_code = 0;
     if (!args.parse(argc, argv, exit_code))
         return exit_code;

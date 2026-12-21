@@ -15,7 +15,7 @@ relative to the first LiDAR pose,
 where T_base_lidar is the MulRan extrinsic calibration of the Ouster sensor.
 
 Example:
-    uv run scripts/mulran_bag_to_folder.py /data/MulRan/bags2/DCC01 data/DCC01
+    uv run scripts/mulran_bag_to_folder.py /data/MulRan/bags2/Riverside02 data/Riverside02
 """
 
 import argparse
