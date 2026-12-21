@@ -5,6 +5,7 @@ find_package(nanobind CONFIG REQUIRED)
 
 nanobind_add_module(_core STABLE_ABI NB_STATIC
   src/module.cpp
+  src/bind_pipeline.cpp
 )
 target_link_libraries(_core PRIVATE psv_tools_common)
 
