@@ -24,9 +24,15 @@ dependencies = [
 scripts = [
     "rosbags",       # scripts/mulran_bag_to_folder.py reads ROS 2 bags without ROS
 ]
+dev = [
+    "pytest",        # uv run pytest python/tests
+]
 
 [tool.uv]
-default-groups = ["scripts"]
+default-groups = ["scripts", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
