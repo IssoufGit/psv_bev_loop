@@ -65,8 +65,7 @@ as follows:
 - Not accepted and no revisit is a true negative. True negatives are not used.
 
 A query with a revisit whose accepted detection is not within `d` counts once, as FP. This
-choice follows the protocol cited above (Contour Context, Section V-A): an accepted detection is
-TP or FP, and FN is only for a revisit with no accepted detection.
+choice follows the protocol cited above (Contour Context, Section V-A).
 
 From these counts:
 
