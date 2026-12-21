@@ -41,7 +41,7 @@ int run(int argc, char** argv) {
     args.setEpilog("example:\n"
                    "  psv_train_vocab --features work/Riverside02 work/KAIST03 --out vocab/my_vocab.dbow\n\n"
                    "Writes <out> and a description <out without extension>.yaml (training data, sizes and\n"
-                   "the BEV parameters the vocabulary expects). All input folders must have been\n"
+                   "the BEV parameters it was trained with). All input folders must have been\n"
                    "extracted with the same BEV and keyframe parameters.");
     int exit_code = 0;
     if (!args.parse(argc, argv, exit_code))
