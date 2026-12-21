@@ -5,6 +5,8 @@ Each input is a psv_eval run folder (its pr_curve.csv is read) or a pr_curve.csv
 Each point of a curve is one inlier threshold; see docs/evaluation.md.
 
     uv run scripts/plot_pr.py results/DCC01_dbow results/DCC01_hbst --labels DBoW HBST --out pr.png
+
+With --vs-threshold, precision and recall are plotted against the inlier threshold instead.
 """
 import argparse
 import csv
@@ -58,6 +60,8 @@ def main():
     ap.add_argument("--labels", nargs="+", help="legend labels, one per input (default: folder names)")
     ap.add_argument("--out", type=Path, help="image to write (.png, .pdf, .svg); default: show a window")
     ap.add_argument("--title", default="Loop closure precision-recall")
+    ap.add_argument("--vs-threshold", action="store_true",
+                    help="plot precision and recall against the inlier threshold")
     args = ap.parse_args()
 
     if args.labels and len(args.labels) != len(args.inputs):
@@ -72,20 +76,35 @@ def main():
 
     fig, ax = plt.subplots(figsize=(6.4, 5.2), dpi=150)
     print(f"{'curve':<28} {'max F1':>7} {'at inliers':>10} {'R@100%P':>8}")
+    precision_handles, recall_handles = [], []
     for i, inp in enumerate(args.inputs):
         curve, path = read_curve(inp)
         label = args.labels[i] if args.labels else (inp.name if inp.is_dir() else path.parent.name or path.stem)
         pts = [c for c in curve if c["tp"] + c["fp"] > 0]  # precision undefined without detections
-        pts.sort(key=lambda c: c["recall"])
         best_f1, best_t, r100 = summarize(curve)
         print(f"{label:<28} {best_f1:7.3f} {(f'{best_t:g}' if best_t is not None else '-'):>10} {r100:8.3f}")
-        ax.plot([c["recall"] for c in pts], [c["precision"] for c in pts], color=COLORS[i], lw=2,
-                marker="o", ms=4, mec="white", mew=1, label=f"{label} (max F1 {best_f1:.2f})")
+        if args.vs_threshold:
+            # Precision: solid line, triangles. Recall: dashed line, circles. One colour per run.
+            (hp,) = ax.plot([c["threshold"] for c in pts], [c["precision"] for c in pts], color=COLORS[i],
+                            lw=2, marker="^", ms=5, mec="white", mew=1, label=label)
+            (hr,) = ax.plot([c["threshold"] for c in curve], [c["recall"] for c in curve], color=COLORS[i],
+                            lw=2, ls="--", marker="o", ms=4, mec="white", mew=1, label=label)
+            precision_handles.append(hp)
+            recall_handles.append(hr)
+        else:
+            pts.sort(key=lambda c: c["recall"])
+            ax.plot([c["recall"] for c in pts], [c["precision"] for c in pts], color=COLORS[i], lw=2,
+                    marker="o", ms=4, mec="white", mew=1, label=f"{label} (max F1 {best_f1:.2f})")
 
-    ax.set_xlim(0, 1.0)
     ax.set_ylim(0, 1.03)
-    ax.set_xlabel("Recall  TP / (TP + FN)", color=TEXT)
-    ax.set_ylabel("Precision  TP / (TP + FP)", color=TEXT)
+    if args.vs_threshold:
+        ax.set_xlim(left=0)
+        ax.set_xlabel("Inlier threshold (summed inliers a detection needs)", color=TEXT)
+        ax.set_ylabel("Precision, recall", color=TEXT)
+    else:
+        ax.set_xlim(0, 1.0)
+        ax.set_xlabel("Recall  TP / (TP + FN)", color=TEXT)
+        ax.set_ylabel("Precision  TP / (TP + FP)", color=TEXT)
     ax.set_title(args.title, color=TEXT, loc="left")
     ax.grid(True, color=GRID, lw=0.8)
     ax.set_axisbelow(True)
@@ -94,7 +113,13 @@ def main():
     for side in ("left", "bottom"):
         ax.spines[side].set_color(TEXT_SECONDARY)
     ax.tick_params(colors=TEXT_SECONDARY)
-    if len(args.inputs) > 1:
+    if args.vs_threshold:
+        # Two legends, as precision and recall share the colours of the runs.
+        leg = ax.legend(handles=precision_handles, title="Precision", loc="lower left",
+                        frameon=False, labelcolor=TEXT)
+        ax.add_artist(leg)
+        ax.legend(handles=recall_handles, title="Recall", loc="lower right", frameon=False, labelcolor=TEXT)
+    elif len(args.inputs) > 1:
         ax.legend(loc="lower left", frameon=False, labelcolor=TEXT)
     elif args.labels:
         ax.set_title(f"{args.title}: {args.labels[0]}", color=TEXT, loc="left")
