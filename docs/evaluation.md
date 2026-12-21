@@ -20,7 +20,7 @@ and Metric Pose Estimation*, ICRA 2023.
 - `n_min` is the **inlier threshold**: the minimum number of verification inliers, summed
   over the BEV layers, a detection needs to be accepted. It is swept to draw the
   precision-recall curve. With three layers, `n_min = 3 tau`, where `tau` is the threshold
-  per layer used in the paper and on the x axis of `plot_pr.py --vs-threshold`.
+  per layer used in the paper and on the x axis of the threshold figures of `plot_metrics.py`.
 
 Every keyframe is used once as a query against all earlier keyframes. This simulates a robot
 that, at keyframe `q`, has only seen keyframes `0..q-1`.

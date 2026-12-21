@@ -19,11 +19,8 @@ examples/run_mulran.sh /path/to/MulRan/bags2/Riverside02 Riverside02
 ```
 This converts the MulRan ROS 2 bag and builds keyframes with their BEV features. It then
 detects loops with DBoW (using the vocabulary shipped in `vocab/`) and with HBST, scores them
-against the ground truth, and plots the precision-recall curves in
-`results/Riverside02_pr.png`, precision and recall against the inlier threshold per layer in
-`results/Riverside02_pr_threshold.png`, and the number of true positives against the same
-threshold in `results/Riverside02_tp_threshold.png`. Each step is also a separate command,
-described below.
+against the ground truth, and plots the metrics in `results/Riverside02_plots/` (step 4).
+Each step is also a separate command, described below.
 
 ## Installation
 The project has two parts with different dependencies:
@@ -137,20 +134,17 @@ Riverside02, with a description of each file.
 [docs/reproducing_the_paper.md](docs/reproducing_the_paper.md) shows how to rerun the paper's
 evaluation.
 
-### 4. Plot: `scripts/plot_pr.py`
+### 4. Plot: `scripts/plot_metrics.py`
 ```
-uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --labels DBoW HBST \
-    --out results/pr.png
+uv run scripts/plot_metrics.py results/Riverside02_dbow results/Riverside02_hbst \
+    --labels DBoW HBST --out results/Riverside02_plots
 ```
-Draws the precision-recall curves of one or more runs and prints max F1 and recall at 100 %
-precision for each. Two other figures use the inlier threshold per layer as x axis,
-tau = threshold / 3 (a detection is verified on three BEV layers), as in the paper:
-`--vs-threshold` plots precision and recall, `--tp-vs-threshold` the number of true positives
-(TP):
-```
-uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst --labels DBoW HBST \
-    --vs-threshold --out results/pr_threshold.png
-```
+Prints max F1 and recall at 100 % precision of one or more runs, and draws three figures in
+the `--out` folder: `pr.png` (precision against recall), `pr_threshold.png` (precision and
+recall against the inlier threshold) and `tp_threshold.png` (the number of true positives
+against the inlier threshold). The last two use the threshold per layer, tau = threshold / 3
+(a detection is verified on three BEV layers), as in the paper. `--format pdf` or `svg`
+writes vector images.
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

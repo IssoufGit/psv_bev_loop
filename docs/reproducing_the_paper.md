@@ -14,8 +14,8 @@ uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riversid
 build/tools/psv_extract --dataset generic --input data/Riverside02 --out work/Riverside02
 build/tools/psv_eval --features work/Riverside02 --backend dbow --out results/Riverside02_dbow
 build/tools/psv_eval --features work/Riverside02 --backend hbst --out results/Riverside02_hbst
-uv run scripts/plot_pr.py results/Riverside02_dbow results/Riverside02_hbst \
-    --labels BoW HBST --out results/Riverside02_pr.png
+uv run scripts/plot_metrics.py results/Riverside02_dbow results/Riverside02_hbst \
+    --labels BoW HBST --out results/Riverside02_plots
 ```
 
 `psv_eval` uses `vocab/sv_vocab.dbow` by default and warns that it was trained on BEV images
@@ -49,10 +49,11 @@ for the paper, so their numbers are close to the paper's but not identical.
 per BEV layer. A detection is verified on three layers, so the threshold on its summed inliers
 is 3 tau: Table 1's tau = 2 is the summed threshold 6. MapClosures matches a single image, and
 tau = 2 is its threshold too, so both methods are compared at the same number of inlier
-matches per image. The paper's figure of precision and recall against tau is drawn by
-`plot_pr.py --vs-threshold`, which plots against tau = threshold / 3. Table 1 gives BoW
-precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77, 133. This repository gives BoW
-0.59-0.63, 0.87-0.93, TP 132-137 and HBST 0.69-0.74, 0.80-0.82, TP 130-134.
+matches per image. `plot_metrics.py` draws the paper's figures: `pr.png` (Fig. 3a),
+`tp_threshold.png` (Fig. 3b) and `pr_threshold.png` (Fig. 4), the last two against tau =
+threshold / 3. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77, 133.
+This repository gives BoW 0.59-0.63, 0.87-0.93, TP 132-137 and HBST 0.69-0.74, 0.80-0.82, TP
+130-134.
 
 ## 3. Settings
 

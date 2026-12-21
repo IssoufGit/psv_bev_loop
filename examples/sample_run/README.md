@@ -7,12 +7,8 @@ commands of [docs/reproducing_the_paper.md](../../docs/reproducing_the_paper.md)
 ```bash
 build/tools/psv_eval --features work/Riverside02 --backend dbow --out Riverside02_dbow
 build/tools/psv_eval --features work/Riverside02 --backend hbst --out Riverside02_hbst
-uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
-    --title "MulRan Riverside02" --out pr.png
-uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
-    --title "MulRan Riverside02" --vs-threshold --out pr_threshold.png
-uv run scripts/plot_pr.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
-    --title "MulRan Riverside02" --tp-vs-threshold --out tp_threshold.png
+uv run scripts/plot_metrics.py Riverside02_dbow Riverside02_hbst --labels BoW HBST \
+    --title "MulRan Riverside02" --out .
 ```
 
 | | max F1 (at inlier threshold) | recall at 100% precision | average precision |
