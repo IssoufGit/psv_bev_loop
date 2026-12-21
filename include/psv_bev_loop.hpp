@@ -252,7 +252,7 @@ private:
 /**
  *   @brief Default Constructor. No parameters.
  */
-PSV_BEV_LOOP::PSV_BEV_LOOP() {
+inline PSV_BEV_LOOP::PSV_BEV_LOOP() {
     countAddedTrainingFrames_ = 0;
 
     // Initialize ORB extractor. All images are from metric scale point cloud. No scale difference.
@@ -273,7 +273,7 @@ PSV_BEV_LOOP::PSV_BEV_LOOP() {
  *   @brief Constructor
  *   @param configIn Configuration parameters
  */
-PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
+inline PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
     : config_(configIn) {
     countAddedTrainingFrames_ = 0;
 
@@ -375,7 +375,7 @@ inline void PSV_BEV_LOOP::combineDescriptors(const std::array<cv::Mat, NUM_LAYER
  * @brief Add descriptors from local map to training data for the vocabulary.
  * @param descriptors Array of descriptors for the layers in the local map.
  */
-void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+inline void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     // We will add each layer here as an a different image
     for (int layer = 0; layer < NUM_LAYERS; layer++) {
@@ -390,7 +390,7 @@ void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS
  * @brief Train DBOW3 vocabulary from scratch
  * This can be used to train a new vocabulary after navigating for a while.
  */
-void PSV_BEV_LOOP::trainVocab() {
+inline void PSV_BEV_LOOP::trainVocab() {
     std::lock_guard<std::mutex> lock(mtx_);
 
     if (countAddedTrainingFrames_ < config_.trainframes_min)
@@ -418,7 +418,7 @@ void PSV_BEV_LOOP::trainVocab() {
  * @brief Load DBOW3 vocabulary from file
  * @param voc_file       full vocabulary file path.
  */
-void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
+inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
     std::lock_guard<std::mutex> lock(mtx_);
     const std::chrono::steady_clock::time_point start_time = std::chrono::steady_clock::now();
     // vocab_->loadFromTextFile(voc_file);
@@ -445,7 +445,7 @@ void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
  * @param descriptors the descriptors of the ORB features extracted from the local map
  * @param frame_indices the indices of the individual scans which were used to create the local map
  */
-void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
+inline void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
                                       const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (!dataBase_) {
@@ -464,7 +464,7 @@ void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
  * @brief Add a local map to database
  * @param descriptors the descriptors of the ORB features extracted from the local map
  */
-void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+inline void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (!dataBase_) {
         throw std::runtime_error(
@@ -481,7 +481,7 @@ void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& des
  * when adding the local map to the database
  * @param localMap_id the id of the local map in the database
  */
-std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
+inline std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
     std::lock_guard<std::mutex> lock(mtx_);
     return localMapFrameIndices_.at(localMap_id);
 }
@@ -494,7 +494,7 @@ std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id)
  * query frame in time (avoid adjacent frames in time)
  * @param loop_indices the indices of the loop closure candidates
  */
-void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
+inline void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
                              std::vector<int>& loop_indices) {
 
     cv::Mat desc;
@@ -520,7 +520,7 @@ void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors,
  * @param dstPoints the destination points
  * @return Eigen::Affine2f the computed transformation
  */
-Eigen::Affine2f
+inline Eigen::Affine2f
 PSV_BEV_LOOP::computeRigidTransformation(const std::vector<Eigen::Vector2f>& srcPoints,
                                          const std::vector<Eigen::Vector2f>& dstPoints) const {
     // Check input validity
@@ -583,7 +583,7 @@ PSV_BEV_LOOP::computeRigidTransformation(const std::vector<Eigen::Vector2f>& src
  * @param dstPoints the destination points
  * @return Eigen::Affine3f the computed transformation
  */
-Eigen::Affine3f
+inline Eigen::Affine3f
 PSV_BEV_LOOP::computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& srcPoints,
                                            const std::vector<Eigen::Vector3f>& dstPoints) const {
     // Check input validity
@@ -649,7 +649,7 @@ PSV_BEV_LOOP::computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& s
  * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
  * indices.
  */
-std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaPixel(
+inline std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaPixel(
     const std::vector<cv::DMatch>& matches, const std::vector<cv::KeyPoint>& keypoints1,
     const std::vector<cv::KeyPoint>& keypoints2, const bool verbose) const {
 
@@ -774,7 +774,7 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
  * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
  * indices.
  */
-std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaWorld(
+inline std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaWorld(
     const std::vector<cv::DMatch>& matches, const std::vector<cv::KeyPoint>& keypoints1,
     const std::vector<cv::KeyPoint>& keypoints2, const bool verbose) const {
 
@@ -916,7 +916,7 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
  * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
  * indices.
  */
-std::pair<Eigen::Affine2f, std::vector<size_t>>
+inline std::pair<Eigen::Affine2f, std::vector<size_t>>
 PSV_BEV_LOOP::ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoints1,
                                        const std::vector<cv::KeyPoint>& keypoints2,
                                        const bool verbose) const {
@@ -1089,7 +1089,7 @@ int inline PSV_BEV_LOOP::computeRansacIterations(const float inlierRatio, const 
  * @return boost::optional<std::pair<Eigen::Affine2f, int>> the transformation matrix and the number of
  * inliers
  */
-bool PSV_BEV_LOOP::geometricVerificationAndDraw(
+inline bool PSV_BEV_LOOP::geometricVerificationAndDraw(
     const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
     const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
     const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
@@ -1185,7 +1185,7 @@ bool PSV_BEV_LOOP::geometricVerificationAndDraw(
  * @return boost::optional<std::pair<Eigen::Affine2f, int>> the transformation matrix and the number of
  * inliers
  */
-boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerification(
+inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerification(
     const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
     const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
     const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
@@ -1339,7 +1339,7 @@ PSV_BEV_LOOP::buildLayeredClouds(const typename pcl::PointCloud<PointT>::Ptr inC
     return layerClouds;
 }
 
-void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
+inline void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
                                        std::vector<cv::DMatch>& matches) const {
 
     // BFMatcher with Hamming norm for binary descriptors
@@ -1378,7 +1378,7 @@ void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc
  * @param keypoints    (output) detected ORB keypoints
  * @param descriptors  (output) ORB descriptors
  */
-void PSV_BEV_LOOP::computeOrbFromSurfaceVariation(const cv::Mat& surfVarMap,
+inline void PSV_BEV_LOOP::computeOrbFromSurfaceVariation(const cv::Mat& surfVarMap,
                                                   std::vector<cv::KeyPoint>& keypoints,
                                                   cv::Mat& descriptors) const {
     // Detect + compute descriptors
@@ -1520,7 +1520,7 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
 // IMPORTANT NOTICE: The use of HBST was inspired from
 // the implementation done by the authors of the article "Effectively Detecting Loop Closures using Point
 // Cloud Density Maps." by Gupta et al. All credits go to the authors.
-void PSV_BEV_LOOP::loop_closing_hbst(const int id,
+inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
                                      const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
                                      std::array<cv::Mat, NUM_LAYERS>& descIn,
                                      std::vector<int>& closures_indices) {
@@ -1619,7 +1619,7 @@ void PSV_BEV_LOOP::loop_closing_hbst(const int id,
 
 //----------------------------------------------------
 // From all the loop closure found by the HBST method, get the top N loop closure.
-std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
+inline std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
                                                              const int id, const size_t N) const {
     // Collect closure candidates in a single vector
     std::vector<ClosureCandidate> candidates;
@@ -1666,7 +1666,7 @@ std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVe
 
 //----------------------------------------------------
 // Loop closure using the HBST method
-std::vector<ClosureCandidate> PSV_BEV_LOOP::loop_closing_hbst_v1(const int id,
+inline std::vector<ClosureCandidate> PSV_BEV_LOOP::loop_closing_hbst_v1(const int id,
                                                                  const std::vector<cv::KeyPoint>& keypoints,
                                                                  const cv::Mat& desc) {
 

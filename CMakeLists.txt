@@ -56,9 +56,6 @@ target_compile_definitions(psv_hbst INTERFACE SRRG_HBST_HAS_EIGEN SRRG_HBST_HAS_
 
 # ---------------------------------------------------------------------------
 # psv_bev_loop::psv_bev_loop  — everything needed to include psv_bev_loop.hpp
-#
-# NOTE: psv_bev_loop.hpp defines non-inline member functions, so it must be
-# included in exactly ONE translation unit per binary.
 # ---------------------------------------------------------------------------
 add_library(psv_bev_loop INTERFACE)
 add_library(psv_bev_loop::psv_bev_loop ALIAS psv_bev_loop)
@@ -80,7 +77,7 @@ endif()
 
 if(PSV_BUILD_TESTS)
   enable_testing()
-  add_executable(psv_header_check tests/header_check.cpp)
+  add_executable(psv_header_check tests/header_check.cpp tests/header_second_tu.cpp)
   target_link_libraries(psv_header_check PRIVATE psv_bev_loop::psv_bev_loop)
   add_test(NAME header_check COMMAND psv_header_check)
 

@@ -1,4 +1,4 @@
-// The only translation unit of the tools that includes psv_bev_loop.hpp (see detector.hpp).
+// The only source file of the tools that includes psv_bev_loop.hpp (see detector.hpp).
 
 // psv_bev_loop.hpp uses these without including them itself.
 #include <omp.h>
