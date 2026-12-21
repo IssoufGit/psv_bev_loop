@@ -75,16 +75,15 @@ struct Config {
     bool ransac_verbose_flag = false;
 
     // Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
-    // (d_min + d_max) / 2 of the layer's match distances. Off by default: the paper's results
-    // (PSV-LCD, AGRICONTROL 2025) were obtained without it.
+    // (d_min + d_max) / 2 of the layer's match distances. Off by default.
     bool prune_matches = false;
 
     // Keep a match only if the two descriptors are each other's nearest neighbour (mutual match,
-    // cv::BFMatcher crossCheck). Off by default: the paper did not use it. On MulRan Riverside02
-    // it raised max F1 by ~0.04 and recall at 100% precision by ~0.10, at twice the matching cost.
+    // cv::BFMatcher crossCheck). Off by default. On MulRan Riverside02 it raised max F1 by ~0.04
+    // and recall at 100% precision by ~0.10, at twice the matching cost.
     bool cross_check_matches = false;
 
-    // Maximum number of ORB keypoints per layer image. The paper and the vocabulary use 500.
+    // Maximum number of ORB keypoints per layer image.
     int num_orb_features = NUM_ORB_FEATURES;
 
     // RANSAC iterations per layer. Each iteration fits a transform to 2 random matches. If a
