@@ -64,8 +64,9 @@ as follows:
 - **FN** (false negative): not accepted (no detection, or `n(q) < tau`), but `revisit(q)` is true.
 - Not accepted and no revisit is a true negative. True negatives are not used.
 
-A query with a revisit and a wrong accepted detection counts once, as FP. This is the rule of
-the reference protocol: the system made one decision for that query, and it was wrong.
+A query with a revisit whose accepted detection is not within `d` counts once, as FP. This
+choice follows the protocol cited above (Contour Context, Section V-A): an accepted detection is
+TP or FP, and FN is only for a revisit with no accepted detection.
 
 From these counts:
 
