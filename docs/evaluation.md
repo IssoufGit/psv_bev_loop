@@ -103,18 +103,6 @@ remain) and recall goes down. `pr_curve.csv` lists the counts for `inlier_thresh
 
   If the precision is 1 everywhere, AP equals the largest recall reached.
 
-### Worked example (illustrative numbers)
-Take 10 keyframes, 6 of which have a revisit. At some inlier threshold the detector accepts
-5 queries: 4 within `d` of their match and 1 farther away. So TP = 4 and FP = 1. Of the 6
-revisits, 4 were found. One of the remaining 2 belongs to the FP query, which counts only as
-FP. The other was missed, so FN = 1.
-
-    precision = 4 / (4 + 1) = 0.80,  recall = 4 / (4 + 1) = 0.80,  F1 = 0.80.
-
-At `tau = 60` the FP and one TP fall below the threshold: TP = 3, FP = 0, FN = 3. That gives
-precision 1.0, recall 0.5 and F1 0.67, and `recall_at_100_precision` = 0.5 for these two
-thresholds.
-
 ## 7. Geometric verification (what an "inlier" is)
 
 Verification is done by `PSV_BEV_LOOP::geometricVerification` in `include/psv_bev_loop.hpp`.
