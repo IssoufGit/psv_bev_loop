@@ -6,13 +6,13 @@ It builds three BEV images, at three height layers. Loop candidates are only acc
 layers agree, which rejects invalid loop closures robustly. In our evaluation, surface variation
 yields more ORB features than normalized point density.
 
-![PSV-LCD pipeline](docs/images/pipeline.png)
+<p align="center"><img src="docs/images/pipeline.png" alt="PSV-LCD pipeline" width="75%"></p>
 
 *The three BEV images of a local map (top) and the loop closing steps (bottom). The ORB features
 of the three layers are added to a bag-of-words database (or an HBST tree). Each loop candidate
 is verified with RANSAC, layer by layer, and accepted only if the poses of the layers agree.*
 
-![Inlier matches with surface variation and with point density](docs/images/matches.png)
+<p align="center"><img src="docs/images/matches.png" alt="Inlier matches with surface variation and with point density" width="65%"></p>
 
 *Inlier matches for the same loop closure, with surface variation BEV images (top, 124 inliers)
 and with the normalized point density BEV images of MapClosures (bottom, 29 inliers).*
