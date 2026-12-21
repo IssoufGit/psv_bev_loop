@@ -48,7 +48,7 @@ A query `q` **has a revisit** if some valid candidate lies within `d`:
 For each query, the candidate search returns up to 20 candidates `j` with `q - j > W`. DBoW
 ranks them by bag-of-words similarity; HBST by descriptor matches. Each candidate is then
 checked by **geometric verification** (section 7), which accepts or rejects it and counts its
-**inliers**. Among the accepted candidates, the one with the most inliers is kept:
+**inliers**. Among the accepted candidates, the one with the most inlier feature matches is kept:
 
     j*(q) = the accepted candidate with the most inliers,   n(q) = its number of inliers.
 
