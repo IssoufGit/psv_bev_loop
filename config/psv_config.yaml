@@ -4,8 +4,9 @@
 # misspelled keys are reported as errors. Every output folder gets a copy of the parameters
 # actually used (config.yaml).
 #
-# ransac_min_inliers (tau) = 2 is the value of Table 1 of the paper (PSV-LCD, IFAC
-# AGRICONTROL 2025), used there to compare with MapClosures.
+# The paper (PSV-LCD, IFAC AGRICONTROL 2025) states its inlier threshold tau per BEV layer.
+# A detection is verified on three layers, so the threshold on its summed inliers is 3 tau:
+# tau = 2 (Table 1, the value used for MapClosures) is inlier_threshold_min = 6.
 #
 # The `bev` parameters used to train a vocabulary are recorded in its .yaml file (see
 # README, step 2).

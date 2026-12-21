@@ -7,8 +7,7 @@ figures.
 ## 1. Run it
 
 Build the tools (README, "Installation"), get the MulRan Riverside02 ROS 2 bag, then run
-the commands below. They use the defaults of `config/psv_config.yaml`, which include tau = 2
-(`verification.ransac_min_inliers`), the value of Table 1.
+the commands below. They use the defaults of `config/psv_config.yaml`.
 
 ```bash
 uv run scripts/mulran_bag_to_folder.py /path/to/MulRan/Riverside02 data/Riverside02
@@ -24,9 +23,9 @@ with other parameters (section 4).
 
 ## 2. Results
 
-TP / FP / FN at four of the 50 thresholds. `Threshold` is the minimum number of inliers
-summed over the agreeing layers (docs/evaluation.md). The ranges for this repository
-are over six runs; one of them is the sample run in `examples/sample_run/`.
+TP / FP / FN at four of the 50 thresholds. `Threshold` is the minimum number of inliers summed
+over the agreeing layers (docs/evaluation.md), i.e. 3 tau. The ranges for this repository are
+over six runs; one of them is the sample run in `examples/sample_run/`.
 
 | Threshold | BoW, paper | BoW, this repo | HBST, paper | HBST, this repo |
 |---|---|---|---|---|
@@ -46,13 +45,14 @@ Counts change by a few detections from run to run, because RANSAC is randomly se
 (docs/evaluation.md, section 8). The tools are a cleaned-up implementation of the code used
 for the paper, so their numbers are close to the paper's but not identical.
 
-*Threshold 6 is the operating point of Table 1.* Table 1 uses tau = 2, where tau is the
-per-layer minimum (`ransac_min_inliers`). A layer counts only if it has more than tau
-inliers, so at least 3 when tau = 2. A detection needs at least two agreeing layers, so its
-summed inliers are at least 2 x 3 = 6. A threshold of 6 therefore keeps every detection that
-tau = 2 accepted. Table 1 gives BoW precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77,
-133. This repository gives BoW 0.59-0.63, 0.87-0.93, TP 132-137 and HBST 0.69-0.74,
-0.80-0.82, TP 130-134.
+*Threshold 6 is the operating point of Table 1.* The paper's tau is a number of inlier matches
+per BEV layer. A detection is verified on three layers, so the threshold on its summed inliers
+is 3 tau: Table 1's tau = 2 is the summed threshold 6. MapClosures matches a single image, and
+tau = 2 is its threshold too, so both methods are compared at the same number of inlier
+matches per image. The paper's figure of precision and recall against tau is drawn by
+`plot_pr.py --vs-threshold`, which plots against tau = threshold / 3. Table 1 gives BoW
+precision 0.75, recall 0.84, TP 128 and HBST 0.87, 0.77, 133. This repository gives BoW
+0.59-0.63, 0.87-0.93, TP 132-137 and HBST 0.69-0.74, 0.80-0.82, TP 130-134.
 
 ## 3. Settings
 
@@ -65,11 +65,13 @@ The defaults of `config/psv_config.yaml` are the parameters of the paper (Sectio
 | h1, h2, h3 | layer thicknesses | 0.5, 1.0, 1.0 m | `bev.layer_heights` |
 | theta_th | yaw agreement between layers | 0.17 rad = 9.74° | `verification.layer_angle_tol_deg` |
 | d_th | translation agreement between layers | 1.25 m | `verification.layer_dist_tol` |
-| tau | per-layer RANSAC inlier minimum (Table 1) | 2 | `verification.ransac_min_inliers` |
+| tau | inlier threshold per layer (Table 1); summed over the three layers: 3 tau | 2 (summed: 6) | `evaluation.inlier_threshold_min` |
 | n | scans per local map | 25 | `keyframes.scans_per_keyframe` |
 | l | distance threshold for a true loop | 25 m | `evaluation.distance_threshold` |
 
-The other settings are the defaults too; `config/psv_config.yaml` lists them.
+The other settings are the defaults too; `config/psv_config.yaml` lists them. One of them,
+`verification.ransac_min_inliers` (2), is the RANSAC minimum per layer during verification: a
+layer is used only if its pose has more than 2 inliers. It is not the paper's tau.
 
 ## 4. The vocabulary's BEV parameters
 

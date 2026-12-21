@@ -17,8 +17,10 @@ and Metric Pose Estimation*, ICRA 2023.
 - `W` is the **exclusion window** (`evaluation.exclusion_window`, default 5). Only candidates
   with `q - j > W` count.
 - `d` is the **distance threshold** (`evaluation.distance_threshold`, default 25 m).
-- `tau` is the **inlier threshold**: the minimum number of verification inliers a detection
-  needs to be accepted. It is swept to draw the precision-recall curve.
+- `n_min` is the **inlier threshold**: the minimum number of verification inliers, summed
+  over the BEV layers, a detection needs to be accepted. It is swept to draw the
+  precision-recall curve. With three layers, `n_min = 3 tau`, where `tau` is the threshold
+  per layer used in the paper and on the x axis of `plot_pr.py --vs-threshold`.
 
 Every keyframe is used once as a query against all earlier keyframes. This simulates a robot
 that, at keyframe `q`, has only seen keyframes `0..q-1`.
@@ -55,14 +57,14 @@ kept:
 
 These pairs, before any threshold, are `detections.csv`. A query appears there at most once.
 
-## 5. Counting at one inlier threshold tau
+## 5. Counting at one inlier threshold n_min
 
-A detection is **accepted** at threshold `tau` if `n(q) >= tau`. Each query is then classified
-as follows:
+A detection is **accepted** at threshold `n_min` if `n(q) >= n_min`. Each query is then
+classified as follows:
 
 - **TP** (true positive): accepted, and `||p_q - p_j*|| < d`. The detected place is the same place.
 - **FP** (false positive): accepted, and `||p_q - p_j*|| >= d`. A wrong place was reported.
-- **FN** (false negative): not accepted (no detection, or `n(q) < tau`), but `revisit(q)` is true.
+- **FN** (false negative): not accepted (no detection, or `n(q) < n_min`), but `revisit(q)` is true.
 - Not accepted and no revisit is a true negative. True negatives are not used.
 
 A query with a revisit whose accepted detection is not within `d` counts once, as FP. This
@@ -84,10 +86,10 @@ must be good at both.
 
 ## 6. The precision-recall curve and the summary numbers
 
-Raising `tau` accepts fewer detections. Precision usually goes up (only well-supported loops
-remain) and recall goes down. `pr_curve.csv` lists the counts for `inlier_threshold_count` values of
-`tau`, evenly spaced from `inlier_threshold_min` to `inlier_threshold_max` and rounded to integers
-(default: 50 values from 6 to 300).
+Raising `n_min` accepts fewer detections. Precision usually goes up (only well-supported loops
+remain) and recall goes down. `pr_curve.csv` lists the counts for `inlier_threshold_count`
+values of `n_min`, evenly spaced from `inlier_threshold_min` to `inlier_threshold_max` and
+rounded to integers (default: 50 values from 6 to 300).
 
 `summary.yaml` reduces the curve to three numbers:
 
