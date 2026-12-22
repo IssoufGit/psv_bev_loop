@@ -1,0 +1,21 @@
+# Build trees
+build/
+build-*/
+install/
+log/
+
+# Outputs of the tools (keep them out of the repository)
+data/
+work/
+results/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

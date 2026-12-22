@@ -1,0 +1,18 @@
+%YAML 1.0
+---
+backend: dbow
+keyframes: 373
+queries_with_revisit: 169   # ground-truth positives
+detections: 221   # queries with a verified candidate (before thresholds)
+max_f1: 0.837838
+max_f1_inlier_threshold: 114
+recall_at_100_precision: 0.698225
+average_precision: 0.87564
+scoring:
+  distance_threshold_m: 25
+  exclusion_window: 5
+  inlier_thresholds: {min: 6, max: 300, count: 50}
+timing_ms:   # per query keyframe
+  search: {mean: 3.60745, median: 2.64729, p95: 8.62871, max: 24.6425}
+  verification: {mean: 83.297, median: 86.7844, p95: 107.575, max: 124.517}
+  total: {mean: 86.9044, median: 90.8206, p95: 111.486, max: 130.895}

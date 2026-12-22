@@ -1,0 +1,27 @@
+%YAML 1.0
+---
+bev:
+  grid_step: 0.300000012
+  max_range: 100
+  layer_heights: [0.5, 1, 1]
+  layer_coarse_step: 1.5
+  orb_features: 500
+verification:
+  ransac_min_inliers: 2
+  ransac_inlier_dist: 1.5
+  layer_angle_tol_deg: 9.73999977
+  layer_dist_tol: 1.25
+  hbst_hamming_threshold: 50
+  ransac_iterations: 210
+  prune_matches: false
+  cross_check_matches: false
+keyframes:
+  scan_spacing: 1
+  scans_per_keyframe: 25
+  overlap_scans: 12
+evaluation:
+  exclusion_window: 5
+  distance_threshold: 25
+  inlier_threshold_min: 6
+  inlier_threshold_max: 300
+  inlier_threshold_count: 50

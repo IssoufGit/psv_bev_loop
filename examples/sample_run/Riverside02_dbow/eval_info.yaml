@@ -1,0 +1,11 @@
+%YAML 1.0
+---
+tool: psv_eval
+version: "0.1.0-14eb2c0"
+date: "2026-12-20T00:57:21"
+features: "work/Riverside02"
+backend: dbow
+vocabulary: "vocab/sv_vocab.dbow"
+keyframes: 373
+detections: 221
+seconds: 3.39504

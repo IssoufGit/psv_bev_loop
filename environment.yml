@@ -1,0 +1,16 @@
+# C++ libraries and build tools for the tools on macOS, from conda-forge (tested on arm64).
+# Python packages are not here: the scripts use uv (pyproject.toml). See README, "Installation".
+#   conda env create -f environment.yml && conda activate psv_bev_loop
+name: psv_bev_loop
+channels:
+  - conda-forge
+dependencies:
+  - cxx-compiler
+  - cmake
+  - ninja
+  - libopencv=4       # OpenCV C++ only (the "opencv" package adds the Python bindings)
+  - pcl              # needs VTK, which brings its own Python into this environment (unused)
+  - eigen=3.4
+  - libboost-devel
+  - pkg-config         # so CMake does not use a pkg-config from outside the environment
+  - llvm-openmp        # OpenMP for clang

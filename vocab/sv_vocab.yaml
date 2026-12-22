@@ -1,0 +1,20 @@
+%YAML 1.0
+---
+# Description of vocab/sv_vocab.dbow, the vocabulary psv_eval uses by default. It was trained
+# on the data described in the paper (PSV-LCD, AGRICONTROL 2025): MulRan DCC01 and a forest
+# trajectory.
+date: "2025-01-20"
+vocabulary_file: "sv_vocab.dbow"
+k: 10
+L: 3
+weighting: TF_IDF
+scoring: L1_NORM
+words: 1000
+# Training images: one BEV image per layer, 400x400 pixels, made with settings that differ
+# from config/psv_config.yaml:
+feature_params:
+  bev: {grid_step: 0.25, max_range: 50.0, layer_heights: [0.5, 1.5, 2.5], layer_coarse_step: 2.0}
+# Training data: 5823 BEV images.
+training_sequences:
+  - {name: "forest trajectory", images: 2496}
+  - {name: "MulRan DCC01", images: 3327}

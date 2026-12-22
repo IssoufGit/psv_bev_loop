@@ -1,0 +1,16 @@
+# Python dependencies of the scripts in scripts/ (the C++ tools are built with CMake).
+#   uv sync                          creates .venv/ with these packages
+#   uv run scripts/plot_metrics.py ...    runs a script in that environment
+[project]
+name = "psv-bev-loop-scripts"
+version = "0.1.0"
+description = "Helper scripts of psv_bev_loop: MulRan bag conversion and precision-recall plots"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "matplotlib",
+    "rosbags",       # scripts/mulran_bag_to_folder.py reads ROS 2 bags without ROS
+]
+
+[tool.uv]
+package = false
