@@ -27,6 +27,9 @@ scripts = [
 dev = [
     "pytest",        # uv run pytest python/tests
 ]
+notebook = [
+    "jupyterlab",    # examples/pipeline.ipynb: uv sync --group notebook, then uv run jupyter lab
+]
 
 [tool.uv]
 default-groups = ["scripts", "dev"]
