@@ -12,7 +12,7 @@ from conftest import small_params
 @pytest.fixture(scope="module")
 def extracted(loop_dataset, tmp_path_factory):
     out = tmp_path_factory.mktemp("run") / "seq"
-    summary = psv.extract_sequence("generic", loop_dataset, out, small_params(), save_bev=True, verbose=False)
+    summary = psv.extract_sequence(loop_dataset, out, params=small_params(), save_bev=True, verbose=False)
     return out, summary
 
 
@@ -32,13 +32,13 @@ def test_extract(extracted):
 def test_extract_refuses_to_overwrite(extracted, loop_dataset):
     out, _ = extracted
     with pytest.raises(RuntimeError, match="overwrite"):
-        psv.extract_sequence("generic", loop_dataset, out, small_params(), verbose=False)
+        psv.extract_sequence(loop_dataset, out, params=small_params(), verbose=False)
 
 
 def test_scans_and_keyframe_builder(loop_dataset):
     params = small_params()
     builder = psv.KeyframeBuilder(params.keyframes)
-    source = psv.open_scan_source("generic", loop_dataset)
+    source = psv.open_scan_source(loop_dataset)
     maps = [builder.take_local_map() for scan in source if builder.add_scan(scan)]
     assert len(maps) > 30 and maps[0].cloud.shape[1] == 3
 

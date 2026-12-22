@@ -56,7 +56,7 @@ def main():
 
     print("== extract keyframe features")
     if args.overwrite or not (work / "keyframes.csv").exists():
-        psv.extract_sequence("generic", data, work, psv.Params(args.config), save_bev=not args.no_bev,
+        psv.extract_sequence(data, work, params=psv.Params(args.config), save_bev=not args.no_bev,
                              overwrite=args.overwrite)
 
     print("== detect loops and score")

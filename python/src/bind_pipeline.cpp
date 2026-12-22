@@ -293,7 +293,7 @@ void bindPipeline(nb::module_& m) {
 
     m.def(
         "open_scan_source",
-        [](const std::string& dataset, const fs::path& path, const std::string& cloud_topic,
+        [](const fs::path& path, const std::string& dataset, const std::string& cloud_topic,
            const std::string& pose_topic, const std::string& storage_id) {
             psv::SourceOptions o;
             o.cloud_topic = cloud_topic;
@@ -301,8 +301,9 @@ void bindPipeline(nb::module_& m) {
             o.storage_id = storage_id;
             return psv::openScanSource(dataset, path.string(), o);
         },
-        "dataset"_a, "path"_a, "cloud_topic"_a = "/os1_points", "pose_topic"_a = "/gt", "storage_id"_a = "sqlite3",
-        "Open a dataset; dataset is one of available_source_types().");
+        "path"_a, nb::kw_only(), "dataset"_a = "generic", "cloud_topic"_a = "/os1_points", "pose_topic"_a = "/gt",
+        "storage_id"_a = "sqlite3",
+        "The scans of the dataset at `path`; `dataset` is its format, one of available_source_types().");
     m.def("available_source_types", &psv::availableSourceTypes);
     m.def("load_cloud_file", [](const fs::path& path) { return cloudToNumpy(psv::loadCloudFile(path.string())); },
           "path"_a, "Load a .pcd, .ply or .bin (KITTI/MulRan) cloud as an (N, 3) float32 array.");
@@ -453,7 +454,7 @@ void bindPipeline(nb::module_& m) {
 
     m.def(
         "extract_sequence",
-        [](const std::string& dataset, const fs::path& input, const fs::path& out,
+        [](const fs::path& input, const fs::path& out, const std::string& dataset,
            const std::optional<psv::Params>& params, bool save_bev, int max_scans, bool overwrite,
            const std::string& cloud_topic, const std::string& pose_topic, const std::string& storage_id,
            bool verbose) {
@@ -473,10 +474,11 @@ void bindPipeline(nb::module_& m) {
             nb::gil_scoped_release release;
             return psv::extractSequence(o, log);
         },
-        "dataset"_a, "input"_a, "out"_a, "params"_a = nb::none(), nb::kw_only(), "save_bev"_a = false,
+        "input"_a, "out"_a, nb::kw_only(), "dataset"_a = "generic", "params"_a = nb::none(), "save_bev"_a = false,
         "max_scans"_a = 0, "overwrite"_a = false, "cloud_topic"_a = "/os1_points", "pose_topic"_a = "/gt",
         "storage_id"_a = "sqlite3", "verbose"_a = true,
-        "Step 1 (psv_extract): build keyframes from a dataset and save their features in `out`.");
+        "Step 1 (psv_extract): build the keyframes of the dataset at `input` and save their features in `out`.\n"
+        "`dataset` is its format, one of available_source_types().");
 
     const auto train = [](const std::vector<fs::path>& features, const fs::path& out, int k, int L,
                           int keyframe_step, bool overwrite, bool verbose) {

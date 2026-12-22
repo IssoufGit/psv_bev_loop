@@ -45,7 +45,7 @@ Without uv, `pip install .` in a virtual environment builds the same package.
 import psv_bev_loop as psv
 
 params = psv.Params("config/psv_config.yaml")     # psv.Params() has the defaults
-psv.extract_sequence("generic", "data/Riverside02", "work/Riverside02", params, save_bev=True)
+psv.extract_sequence("data/Riverside02", "work/Riverside02", params=params, save_bev=True)
 psv.train_vocabulary(["work/KAIST03", "work/Sejong01"], "vocab/my_vocab.dbow")
 run = psv.evaluate_sequence("work/Riverside02", "results/Riverside02_dbow",
                             backend="dbow", vocabulary="vocab/sv_vocab.dbow")
@@ -54,12 +54,14 @@ psv.score_run("results/Riverside02_dbow", "results/Riverside02_dbow_d10", distan
 ```
 | Function | Tool | Returns |
 |---|---|---|
-| `extract_sequence(dataset, input, out, params=None, *, save_bev, max_scans, overwrite, ...)` | `psv_extract` | `ExtractSummary` |
+| `extract_sequence(input, out, *, dataset="generic", params=None, save_bev, max_scans, overwrite, ...)` | `psv_extract` | `ExtractSummary` |
 | `train_vocabulary(features, out, *, k=10, L=3, keyframe_step=1, overwrite)` | `psv_train_vocab` | `TrainVocabSummary` |
 | `evaluate_sequence(features, out, *, backend, vocabulary, params, overwrite, query_progress)` | `psv_eval` | `EvalSummary` (with `.score`) |
 | `score_run(run, out=None, *, distance, window)` | `psv_score` | `ScoreSummary` |
 
-The options have the tools' names and defaults. `features` of `train_vocabulary` is one folder
+The options have the tools' names and defaults, except `dataset`, the format of the input
+(`psv.available_source_types()`): it is required by `psv_extract` and defaults to `"generic"`
+here. `features` of `train_vocabulary` is one folder
 or a list of folders. The `vocabulary` default `vocab/sv_vocab.dbow` is relative to the current
 folder, as for `psv_eval`. The figures are drawn by `scripts/plot_metrics.py` from the run
 folders.
@@ -76,7 +78,7 @@ parameter sets give the same features.
   `KeyframeInfo`: id, timestamp, pose, scan range), `params`, `len()`, and
   `load_features(id, bev=False)`. `bev=True` also reads the BEV images saved with
   `save_bev=True`.
-- `open_scan_source(dataset, path)`: the scans of a dataset. Iterate over it to get `Scan`
+- `open_scan_source(path, dataset="generic")`: the scans of a dataset. Iterate over it to get `Scan`
   objects (cloud in the sensor frame, pose). `KeyframeBuilder(params.keyframes)` merges them:
   `add_scan(scan)` returns True when a local map is ready, and `take_local_map()` returns it.
 - `Detector(params)`:

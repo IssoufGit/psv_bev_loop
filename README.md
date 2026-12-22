@@ -162,8 +162,8 @@ images; `--format pgf` writes PGF files to `\input` in a LaTeX document (needs L
 ```python
 import psv_bev_loop as psv
 
-psv.extract_sequence("generic", "data/Riverside02", "work/Riverside02",
-                     psv.Params("config/psv_config.yaml"))
+psv.extract_sequence("data/Riverside02", "work/Riverside02",
+                     params=psv.Params("config/psv_config.yaml"))
 run = psv.evaluate_sequence("work/Riverside02", "results/Riverside02_dbow", backend="dbow")
 print(run.score.max_f1)
 ```
