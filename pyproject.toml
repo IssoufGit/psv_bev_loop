@@ -1,16 +1,51 @@
-# Python dependencies of the scripts in scripts/ (the C++ tools are built with CMake).
-#   uv sync                          creates .venv/ with these packages
+# Python package psv_bev_loop (the C++ code, built with nanobind) and the helper scripts.
+#   uv sync                               builds the package into .venv/ (the C++ libraries must
+#                                         be installed first, see README; on macOS activate the
+#                                         conda environment before)
 #   uv run scripts/plot_metrics.py ...    runs a script in that environment
+# After a change to the C++ code: uv sync --reinstall-package psv-bev-loop
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
 [project]
-name = "psv-bev-loop-scripts"
+name = "psv-bev-loop"
 version = "0.1.0"
-description = "Helper scripts of psv_bev_loop: MulRan bag conversion and precision-recall plots"
+description = "PSV-LCD loop closure detection on point cloud BEV images, with its evaluation pipeline"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
     "matplotlib",
+]
+
+[dependency-groups]
+scripts = [
     "rosbags",       # scripts/mulran_bag_to_folder.py reads ROS 2 bags without ROS
+]
+dev = [
+    "pytest",        # uv run pytest python/tests
+]
+notebook = [
+    "jupyterlab",    # examples/pipeline.ipynb: uv sync --group notebook, then uv run jupyter lab
 ]
 
 [tool.uv]
-package = false
+default-groups = ["scripts", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+build-dir = "build/python/{wheel_tag}"
+wheel.packages = ["python/psv_bev_loop"]
+wheel.py-api = "cp312"           # one module for Python 3.12 and later (stable ABI)
+cmake.build-type = "Release"
+
+[tool.scikit-build.cmake.define]
+PSV_BUILD_PYTHON = "ON"
+PSV_BUILD_TOOLS = "ON"
+PSV_BUILD_TESTS = "OFF"
+PSV_WITH_ROS2 = "OFF"

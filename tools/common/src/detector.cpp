@@ -1,5 +1,5 @@
 // The only source file of the tools that includes psv_bev_loop.hpp (see detector.hpp).
-#include "psv_bev_loop.hpp"
+#include "psv/header_config.hpp"
 
 #include "psv/detector.hpp"
 
@@ -7,31 +7,7 @@
 #include <fstream>
 #include <stdexcept>
 
-static_assert(NUM_LAYERS == psv::kNumLayers, "psv::kNumLayers must match NUM_LAYERS in psv_bev_loop.hpp");
-
 namespace psv {
-namespace {
-
-Config toHeaderConfig(const Params& p) {
-    Config c; // keeps the header defaults for fields we do not expose (e.g. trainframes_min)
-    c.grid_step = p.bev.grid_step;
-    c.max_range = p.bev.max_range;
-    for (int i = 0; i < kNumLayers; ++i)
-        c.hRef[i] = p.bev.layer_heights[i];
-    c.layer_coarse_step = p.bev.layer_coarse_step;
-    c.num_orb_features = p.bev.orb_features;
-    c.ransacNumInliers = static_cast<size_t>(p.verification.ransac_min_inliers);
-    c.inlierDistThSq = p.verification.ransac_inlier_dist * p.verification.ransac_inlier_dist;
-    c.angleTh = p.verification.layer_angle_tol_deg;
-    c.distTh = p.verification.layer_dist_tol;
-    c.hamming_distance_threshold = p.verification.hbst_hamming_threshold;
-    c.prune_matches = p.verification.prune_matches;
-    c.cross_check_matches = p.verification.cross_check_matches;
-    c.ransac_iterations = p.verification.ransac_iterations;
-    return c;
-}
-
-} // namespace
 
 struct Detector::Impl {
     explicit Impl(const Params& p)
@@ -88,10 +64,9 @@ std::vector<int> Detector::hbstMatchAndAdd(int id, const KeyframeFeatures& featu
     return ids;
 }
 
-std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
-                                             const KeyframeFeatures& candidate) const {
-    const auto result = impl_->lcd.geometricVerification(query.descriptors, candidate.descriptors,
-                                                         query.keypoints, candidate.keypoints);
+namespace {
+
+std::optional<Verification> toVerification(const boost::optional<std::pair<Eigen::Affine2f, int>>& result) {
     if (!result)
         return std::nullopt;
     const Eigen::Affine2f& T = result->first;
@@ -101,6 +76,21 @@ std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
     v.dy = T.translation().y();
     v.yaw_deg = std::atan2(T.linear()(1, 0), T.linear()(0, 0)) * 180.0f / static_cast<float>(M_PI);
     return v;
+}
+
+} // namespace
+
+std::optional<Verification> Detector::verify(const KeyframeFeatures& query,
+                                             const KeyframeFeatures& candidate) const {
+    return toVerification(impl_->lcd.geometricVerification(query.descriptors, candidate.descriptors,
+                                                           query.keypoints, candidate.keypoints));
+}
+
+std::optional<Verification> Detector::verifyAndDraw(const KeyframeFeatures& query, const KeyframeFeatures& candidate,
+                                                    std::array<cv::Mat, kNumLayers>& match_images) const {
+    return toVerification(impl_->lcd.geometricVerificationAndDraw(query.descriptors, candidate.descriptors,
+                                                                  query.keypoints, candidate.keypoints, query.bev,
+                                                                  candidate.bev, match_images));
 }
 
 void Detector::clear() {

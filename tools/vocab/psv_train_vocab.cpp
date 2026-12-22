@@ -14,18 +14,9 @@
 //
 // Train on sequences that are NOT used for evaluation, or the evaluation becomes optimistic.
 #include "psv/cli.hpp"
-#include "psv/feature_io.hpp"
-#include "psv/params.hpp"
+#include "psv/pipeline.hpp"
 
-#include <DBoW3.h>
-
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
 #include <iostream>
-
-namespace fs = std::filesystem;
 
 namespace {
 
@@ -48,94 +39,14 @@ int run(int argc, char** argv) {
     if (!args.parse(argc, argv, exit_code))
         return exit_code;
 
-    const fs::path out = args.get("out");
-    fs::path info_path = out;
-    info_path.replace_extension(".yaml");
-    if (fs::exists(out) && !args.flag("overwrite")) {
-        std::cerr << "psv_train_vocab: " << out << " exists; use --overwrite to replace it\n";
-        return 1;
-    }
-    if (out.extension() == ".yml" || out.extension() == ".yaml") {
-        std::cerr << "psv_train_vocab: use a binary vocabulary name such as my_vocab.dbow\n";
-        return 1;
-    }
-    const int k = args.getInt("k");
-    const int L = args.getInt("L");
-    const int step = args.getInt("keyframe-step");
-    if (k < 2 || L < 1 || step < 1)
-        throw std::runtime_error("need --k >= 2, --L >= 1, --keyframe-step >= 1");
-
-    // Load all documents (one per layer per keyframe).
-    std::vector<cv::Mat> documents;
-    std::size_t descriptors = 0;
-    std::vector<std::pair<std::string, std::size_t>> used; // folder, keyframes used
-    std::unique_ptr<psv::Params> reference;
-    for (const auto& folder : args.getList("features")) {
-        const psv::ExtractedSequence seq(folder);
-        std::string diff;
-        if (!reference) {
-            reference = std::make_unique<psv::Params>(seq.params());
-        } else if (!psv::sameFeatureParams(*reference, seq.params(), &diff)) {
-            throw std::runtime_error(folder + " was extracted with a different " + diff +
-                                     " than the first folder; extract all training data with the same config");
-        }
-        std::size_t n = 0;
-        for (std::size_t i = 0; i < seq.size(); i += static_cast<std::size_t>(step)) {
-            const psv::KeyframeFeatures f = seq.loadFeatures(static_cast<int>(i));
-            for (int l = 0; l < psv::kNumLayers; ++l) {
-                if (f.descriptors[l].empty())
-                    continue;
-                documents.push_back(f.descriptors[l]);
-                descriptors += static_cast<std::size_t>(f.descriptors[l].rows);
-            }
-            ++n;
-        }
-        used.emplace_back(fs::weakly_canonical(fs::absolute(folder)).string(), n);
-        std::cout << "  " << folder << ": " << n << " keyframes\n";
-    }
-    if (documents.empty())
-        throw std::runtime_error("no descriptors found in the given folders");
-    std::cout << "training on " << documents.size() << " documents, " << descriptors << " descriptors (k=" << k
-              << ", L=" << L << ") ...\n";
-
-    const auto t0 = std::chrono::steady_clock::now();
-    DBoW3::Vocabulary vocab(k, L, DBoW3::TF_IDF, DBoW3::L1_NORM); // same settings as PSV_BEV_LOOP
-    vocab.create(documents);
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    if (vocab.empty())
-        throw std::runtime_error("DBoW3 produced an empty vocabulary");
-    if (out.has_parent_path())
-        fs::create_directories(out.parent_path());
-    vocab.save(out.string());
-
-    std::ofstream info(info_path);
-    info << "%YAML 1.0\n---\n"
-         << "tool: psv_train_vocab\n"
-         << "version: \"" << psv::toolsVersion() << "\"\n"
-         << "date: \"" << psv::isoTimeNow() << "\"\n"
-         << "vocabulary_file: \"" << out.filename().string() << "\"\n"
-         << "k: " << k << "\nL: " << L << "\nweighting: TF_IDF\nscoring: L1_NORM\n"
-         << "words: " << vocab.size() << "\n"
-         << "documents: " << documents.size() << "  # one per BEV layer per keyframe\n"
-         << "descriptors: " << descriptors << "\n"
-         << "keyframe_step: " << step << "\n"
-         << "training_sequences:\n";
-    for (const auto& [folder, n] : used)
-        info << "  - {folder: \"" << folder << "\", keyframes: " << n << "}\n";
-    // The parameters that shape the features: a vocabulary should be used with the same ones.
-    info << "feature_params:\n"
-         << "  bev: {grid_step: " << reference->bev.grid_step << ", max_range: " << reference->bev.max_range
-         << ", layer_heights: [" << reference->bev.layer_heights[0] << ", " << reference->bev.layer_heights[1]
-         << ", " << reference->bev.layer_heights[2] << "], layer_coarse_step: " << reference->bev.layer_coarse_step
-         << ", orb_features: " << reference->bev.orb_features << "}\n"
-         << "  keyframes: {scan_spacing: " << reference->keyframes.scan_spacing
-         << ", scans_per_keyframe: " << reference->keyframes.scans_per_keyframe
-         << ", overlap_scans: " << reference->keyframes.overlap_scans << "}\n"
-         << "seconds: " << seconds << "\n";
-
-    std::cout << "vocabulary with " << vocab.size() << " words saved to " << out << " (" << std::fixed
-              << std::setprecision(1) << seconds << " s)\n"
-              << "description: " << info_path << "\n";
+    psv::TrainVocabOptions options;
+    options.features = args.getList("features");
+    options.out = args.get("out");
+    options.k = args.getInt("k");
+    options.L = args.getInt("L");
+    options.keyframe_step = args.getInt("keyframe-step");
+    options.overwrite = args.flag("overwrite");
+    psv::trainVocabulary(options, psv::consoleLog());
     return 0;
 }
 

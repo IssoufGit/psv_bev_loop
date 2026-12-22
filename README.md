@@ -19,7 +19,7 @@ and with the normalized point density BEV images of MapClosures (bottom, 29 inli
 
 The method itself is in one header, `include/psv_bev_loop.hpp`. The `tools/` folder adds
 command-line tools that extract features, train a vocabulary, evaluate on a dataset and plot
-the results.
+the results. The Python package `psv_bev_loop` gives access to both from Python.
 
 ## Quick start
 After installing the dependencies (next section):
@@ -38,8 +38,9 @@ The project has two parts with different dependencies:
 - **C++ tools and library**: OpenCV 4, PCL, Eigen 3.4, Boost and OpenMP, plus a C++17
   compiler, CMake and Ninja. DBoW3 and srrg_hbst are included in `thirdparty/` (see
   `thirdparty/README.md`).
-- **Python scripts** (`scripts/`): numpy, matplotlib and `rosbags`, listed in
-  `pyproject.toml`.
+- **Python package and scripts**: the package `psv_bev_loop` (the C++ code built with
+  nanobind) and the scripts in `scripts/`, which use numpy, matplotlib and `rosbags`. All are
+  listed in `pyproject.toml`.
 
 uv installs Python packages only, so the C++ libraries come from the system package manager
 on Ubuntu and from conda-forge on macOS.
@@ -57,14 +58,15 @@ conda env create -f environment.yml && conda activate psv_bev_loop
 before building. Homebrew's packages do not work: Homebrew ships OpenCV 5, and the code
 needs OpenCV 4.
 
-### 2. Python environment for the scripts
+### 2. Python environment
 Install uv (see https://docs.astral.sh/uv/getting-started/installation/), then, in the
-repository folder:
+repository folder (on macOS with the conda environment active):
 ```
 uv sync
 ```
-This creates `.venv/` with the versions pinned in `uv.lock`. Run a script with
-`uv run scripts/<script>.py`; no activation is needed.
+This creates `.venv/` with the versions pinned in `uv.lock`, and compiles the Python package
+against the C++ libraries of step 1. Run a script with `uv run scripts/<script>.py`; no
+activation is needed.
 
 ### 3. Build
 ```
@@ -156,6 +158,22 @@ against the inlier threshold). The last two use the threshold per layer, tau = t
 column of a two-column paper, with Computer Modern fonts. `--format pdf` or `svg` writes vector
 images; `--format pgf` writes PGF files to `\input` in a LaTeX document (needs LaTeX).
 
+## Python
+```python
+import psv_bev_loop as psv
+
+psv.extract_sequence("data/Riverside02", "work/Riverside02",
+                     params=psv.Params("config/psv_config.yaml"))
+run = psv.evaluate_sequence("work/Riverside02", "results/Riverside02_dbow", backend="dbow")
+print(run.score.max_f1)
+```
+The four steps (`extract_sequence`, `train_vocabulary`, `evaluate_sequence`, `score_run`) run
+the same code as the tools and write the same files. Their building blocks (`Detector`,
+`ExtractedSequence`, ...) and the algorithm class `PsvBevLoop` are described in
+[docs/python.md](docs/python.md). Examples: `examples/run_pipeline.py` (the quick start in
+Python), `examples/inspect_detection.py` (the matches of one detection) and the notebook
+`examples/pipeline.ipynb` (each step, with figures).
+
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
@@ -181,7 +199,7 @@ This work also uses several open-source libraries such as DBoW3, srrg_hbst, Open
 - [x] Clean and include the evaluation code
 - [x] Documentation of the evaluation code ([docs/evaluation.md](docs/evaluation.md))
 - [ ] Tools for single steps: BEV of one scan, matching two keyframes
-- [ ] Python binding of the tools
+- [x] Python binding ([docs/python.md](docs/python.md))
 - [ ] Improve the runtime performance
 
 ## Contributions

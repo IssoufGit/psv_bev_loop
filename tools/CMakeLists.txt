@@ -16,6 +16,7 @@ add_library(psv_tools_common STATIC
   common/src/detector.cpp   # the only file that includes psv_bev_loop.hpp
   common/src/detection.cpp
   common/src/scoring.cpp
+  common/src/pipeline.cpp   # the four steps, called by the tools and the Python module
 )
 target_include_directories(psv_tools_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common/include
                                                    ${PCL_INCLUDE_DIRS})

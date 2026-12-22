@@ -22,21 +22,25 @@
 
 namespace psv {
 
+/// A keyframe's local map: its info and points.
 struct LocalMap {
     KeyframeInfo info;
-    Cloud::Ptr cloud; // points relative to the reference scan position (world-aligned axes)
+    Cloud::Ptr cloud; ///< points relative to the reference scan position (world-aligned axes)
 };
 
+/// Merges consecutive scans into keyframes (local maps); see KeyframeParams.
 class KeyframeBuilder {
 public:
     explicit KeyframeBuilder(const KeyframeParams& params);
 
-    // Feed the next scan (in recording order). Returns true if a new local map is ready;
-    // get it with takeLocalMap() before adding more scans.
+    /// Feed the next scan (in recording order). Returns true if a new local map is ready;
+    /// get it with takeLocalMap() before adding more scans.
     bool addScan(const Scan& scan);
 
+    /// The local map announced by addScan.
     LocalMap takeLocalMap();
 
+    /// Number of scans used so far (see KeyframeParams::scan_spacing).
     std::size_t usedScans() const {
         return used_scans_;
     }
@@ -59,7 +63,7 @@ private:
     LocalMap ready_map_;
 };
 
-// p_world = pose * p_sensor for every valid point (drops (0,0,0) and non-finite points).
+/// p_world = pose * p_sensor for every valid point (drops (0,0,0) and non-finite points).
 Cloud::Ptr transformToWorld(const Cloud& sensor_cloud, const Eigen::Isometry3d& pose);
 
 } // namespace psv
