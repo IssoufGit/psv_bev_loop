@@ -74,7 +74,8 @@ The tools are in `build/tools/`. `ctest --test-dir build` runs the checks.
 
 ### Using the detector in your own code
 `include/psv_bev_loop.hpp` contains the whole method. Add the `include/` folder to your include
-path, and link DBoW3 (and OpenMP). srrg_hbst is header-only. The CMake target
+path, and link DBoW3. OpenMP is optional: without it the header runs on one thread.
+srrg_hbst is header-only. The CMake target
 `psv_bev_loop::psv_bev_loop` sets this up:
 ```cmake
 add_subdirectory(psv_bev_loop)
@@ -82,9 +83,6 @@ target_link_libraries(my_slam PRIVATE psv_bev_loop::psv_bev_loop)
 ```
 Added this way, it builds only the DBoW3 library: the tools and checks are off unless you set
 `PSV_BUILD_TOOLS=ON` or `PSV_BUILD_TESTS=ON`.
-The header defines its functions outside the class without `inline`. Include it in only
-**one** `.cpp` file of each program, and include `<omp.h>` before it.
-`tools/common/src/detector.cpp` is an example.
 
 ## Command-line tools
 The tools are built with CMake (`cmake -S . -B build && cmake --build build`). All parameters

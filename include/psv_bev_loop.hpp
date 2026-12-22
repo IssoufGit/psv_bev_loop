@@ -23,9 +23,29 @@
 #ifndef _PSV_BEV_LOOP_H_
 #define _PSV_BEV_LOOP_H_
 
+#include <algorithm>
 #include <array>
-
+#include <chrono>
+#include <cmath>
 #include <cstddef>
+#include <exception>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+// Built without OpenMP, the "#pragma omp" lines are ignored and the code runs on one thread.
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include <pcl/pcl_base.h>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
@@ -40,13 +60,21 @@
 #include <opencv2/core/core.hpp>
 #include <opencv2/core/fast_math.hpp>
 #include <opencv2/features2d.hpp>
-#include <opencv2/highgui/highgui.hpp>
 #include <opencv2/imgproc/imgproc.hpp>
 
 #include "srrg_hbst/types/binary_tree.hpp"
 #include <DBoW3.h>
 
 constexpr int NUM_LAYERS = 3;
+
+// Index of the calling thread in an OpenMP parallel loop (0 without OpenMP).
+inline int psvThreadNum() {
+#ifdef _OPENMP
+    return omp_get_thread_num();
+#else
+    return 0;
+#endif
+}
 constexpr int NUM_ORB_FEATURES = 500;
 
 static constexpr int descriptor_size_bits_ = 256;
@@ -108,6 +136,14 @@ struct ClosureCandidate {
     int target_id = -1;
     Eigen::Matrix4d pose = Eigen::Matrix4d::Identity();
     size_t number_of_inliers = 0;
+};
+
+// What the geometric verification found, layer by layer (see PSV_BEV_LOOP::verifyLayers).
+struct LayerVerification {
+    std::array<std::vector<cv::DMatch>, NUM_LAYERS> inlierMatches; // RANSAC inliers of each layer
+    std::array<Eigen::Affine2f, NUM_LAYERS> poses;                  // RANSAC pose of each layer
+    std::set<int> consistentLayers; // layers whose pose agrees with the pose of another layer
+    boost::optional<std::pair<Eigen::Affine2f, int>> result; // as returned by geometricVerification
 };
 
 class PSV_BEV_LOOP {
@@ -177,18 +213,17 @@ public:
     ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoints1,
                              const std::vector<cv::KeyPoint>& keypoints2, const bool verbose = false) const;
 
-    std::pair<Eigen::Affine2f, std::vector<size_t>>
-    ransacKabschUmeyamaPixel(const std::vector<cv::DMatch>& matches,
-                             const std::vector<cv::KeyPoint>& keypoints1,
-                             const std::vector<cv::KeyPoint>& keypoints2, const bool verbose = false) const;
-
-    bool
+    // Same verification and result as geometricVerification. matchImages receives, for each
+    // layer, its RANSAC inlier matches drawn between the query and loop BEV images (left empty if
+    // one of the two BEV images is empty).
+    boost::optional<std::pair<Eigen::Affine2f, int>>
     geometricVerificationAndDraw(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
                                  const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
                                  const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
                                  const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints,
                                  const std::array<cv::Mat, NUM_LAYERS>& query_surfVarMaps,
-                                 const std::array<cv::Mat, NUM_LAYERS>& loop_surfVarMaps) const;
+                                 const std::array<cv::Mat, NUM_LAYERS>& loop_surfVarMaps,
+                                 std::array<cv::Mat, NUM_LAYERS>& matchImages) const;
 
     boost::optional<std::pair<Eigen::Affine2f, int>>
     geometricVerification(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
@@ -217,6 +252,12 @@ public:
     inline void clearData();
 
 private:
+    // The verification shared by geometricVerification and geometricVerificationAndDraw.
+    LayerVerification verifyLayers(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
+                                   const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
+                                   const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
+                                   const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const;
+
     std::unique_ptr<DBoW3::Vocabulary> vocab_ = nullptr;
     std::unique_ptr<DBoW3::Database> dataBase_ = nullptr;
     cv::Ptr<cv::DescriptorExtractor> orb_extractor_;
@@ -252,7 +293,7 @@ private:
 /**
  *   @brief Default Constructor. No parameters.
  */
-PSV_BEV_LOOP::PSV_BEV_LOOP() {
+inline PSV_BEV_LOOP::PSV_BEV_LOOP() {
     countAddedTrainingFrames_ = 0;
 
     // Initialize ORB extractor. All images are from metric scale point cloud. No scale difference.
@@ -273,7 +314,7 @@ PSV_BEV_LOOP::PSV_BEV_LOOP() {
  *   @brief Constructor
  *   @param configIn Configuration parameters
  */
-PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
+inline PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
     : config_(configIn) {
     countAddedTrainingFrames_ = 0;
 
@@ -375,7 +416,7 @@ inline void PSV_BEV_LOOP::combineDescriptors(const std::array<cv::Mat, NUM_LAYER
  * @brief Add descriptors from local map to training data for the vocabulary.
  * @param descriptors Array of descriptors for the layers in the local map.
  */
-void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+inline void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     // We will add each layer here as an a different image
     for (int layer = 0; layer < NUM_LAYERS; layer++) {
@@ -390,7 +431,7 @@ void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS
  * @brief Train DBOW3 vocabulary from scratch
  * This can be used to train a new vocabulary after navigating for a while.
  */
-void PSV_BEV_LOOP::trainVocab() {
+inline void PSV_BEV_LOOP::trainVocab() {
     std::lock_guard<std::mutex> lock(mtx_);
 
     if (countAddedTrainingFrames_ < config_.trainframes_min)
@@ -418,7 +459,7 @@ void PSV_BEV_LOOP::trainVocab() {
  * @brief Load DBOW3 vocabulary from file
  * @param voc_file       full vocabulary file path.
  */
-void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
+inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
     std::lock_guard<std::mutex> lock(mtx_);
     const std::chrono::steady_clock::time_point start_time = std::chrono::steady_clock::now();
     // vocab_->loadFromTextFile(voc_file);
@@ -445,7 +486,7 @@ void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
  * @param descriptors the descriptors of the ORB features extracted from the local map
  * @param frame_indices the indices of the individual scans which were used to create the local map
  */
-void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
+inline void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
                                       const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (!dataBase_) {
@@ -464,7 +505,7 @@ void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
  * @brief Add a local map to database
  * @param descriptors the descriptors of the ORB features extracted from the local map
  */
-void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+inline void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (!dataBase_) {
         throw std::runtime_error(
@@ -481,7 +522,7 @@ void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& des
  * when adding the local map to the database
  * @param localMap_id the id of the local map in the database
  */
-std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
+inline std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
     std::lock_guard<std::mutex> lock(mtx_);
     return localMapFrameIndices_.at(localMap_id);
 }
@@ -494,7 +535,7 @@ std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id)
  * query frame in time (avoid adjacent frames in time)
  * @param loop_indices the indices of the loop closure candidates
  */
-void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
+inline void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
                              std::vector<int>& loop_indices) {
 
     cv::Mat desc;
@@ -520,7 +561,7 @@ void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors,
  * @param dstPoints the destination points
  * @return Eigen::Affine2f the computed transformation
  */
-Eigen::Affine2f
+inline Eigen::Affine2f
 PSV_BEV_LOOP::computeRigidTransformation(const std::vector<Eigen::Vector2f>& srcPoints,
                                          const std::vector<Eigen::Vector2f>& dstPoints) const {
     // Check input validity
@@ -583,7 +624,7 @@ PSV_BEV_LOOP::computeRigidTransformation(const std::vector<Eigen::Vector2f>& src
  * @param dstPoints the destination points
  * @return Eigen::Affine3f the computed transformation
  */
-Eigen::Affine3f
+inline Eigen::Affine3f
 PSV_BEV_LOOP::computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& srcPoints,
                                            const std::vector<Eigen::Vector3f>& dstPoints) const {
     // Check input validity
@@ -641,130 +682,6 @@ PSV_BEV_LOOP::computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& s
 
 //----------------------------------------------------
 /**
- * @brief Performs RANSAC to find the best rigid transformation in pixels coordinates and inlier set.
- *
- * @param matches            All matched keypoints between two images.
- * @param keypoints1         Keypoints from the first image.
- * @param keypoints2         Keypoints from the second image.
- * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
- * indices.
- */
-std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaPixel(
-    const std::vector<cv::DMatch>& matches, const std::vector<cv::KeyPoint>& keypoints1,
-    const std::vector<cv::KeyPoint>& keypoints2, const bool verbose) const {
-
-    // Extract all corresponding points and convert to world coordinates
-    std::vector<Eigen::Vector2f> allSrcPoints, allDstPoints;
-    allSrcPoints.reserve(keypoints1.size());
-    allDstPoints.reserve(keypoints2.size());
-    for (const auto& match : matches) {
-        allSrcPoints.emplace_back(keypoints1[match.queryIdx].pt.x, keypoints1[match.queryIdx].pt.y);
-        allDstPoints.emplace_back(keypoints2[match.trainIdx].pt.x, keypoints2[match.trainIdx].pt.y);
-    }
-
-    // Number of iterations (see Config::ransac_iterations)
-    const int sampleSize = 2; // Minimal sample size for 2D rigid transformation
-    const float pixelDistanceThresholdSq = 5.0f * 5.0f;
-    const int maxIterations = config_.ransac_iterations;
-
-    // Variables to store the best transformation and inliers
-    Eigen::Affine2f bestTransform;
-    std::vector<size_t> bestInliers;
-    size_t bestInlierCount = 0;
-
-    // Initialize random number generator
-    std::mt19937 rng(
-        static_cast<unsigned int>(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
-    std::uniform_int_distribution<size_t> dist(0, matches.size() - 1);
-
-    // RANSAC starts here
-    for (int iter = 0; iter < maxIterations; ++iter) {
-        // Randomly select sampleSize unique indices
-        std::vector<size_t> indices;
-        while (indices.size() < static_cast<size_t>(sampleSize)) {
-            const auto idx = dist(rng);
-            if (std::find(indices.begin(), indices.end(), idx) == indices.end()) {
-                indices.push_back(idx);
-            }
-        }
-
-        // Extract the sampled points
-        std::vector<Eigen::Vector2f> sampleSrc, sampleDst;
-        sampleSrc.reserve(indices.size());
-        sampleDst.reserve(indices.size());
-        for (const int idx : indices) {
-            sampleSrc.push_back(allSrcPoints[idx]);
-            sampleDst.push_back(allDstPoints[idx]);
-        }
-
-        // Compute the transformation using the sampled points
-        Eigen::Affine2f transform = Eigen::Affine2f::Identity();
-        try {
-            transform = computeRigidTransformation(sampleSrc, sampleDst);
-        } catch (...) {
-            continue; // Skip this iteration if transformation fails
-        }
-
-        // Apply the transformation to all source points
-        const auto num_points = allSrcPoints.size();
-        std::vector<size_t> currentInliers;
-        const float r00 = transform(0, 0);
-        const float r01 = transform(0, 1);
-        const float r10 = transform(1, 0);
-        const float r11 = transform(1, 1);
-        const float tx = transform(0, 2);
-        const float ty = transform(1, 2);
-        for (size_t i = 0; i < num_points; ++i) {
-            const Eigen::Vector2f& src_point = allSrcPoints[i];
-            Eigen::Vector2f src_trans_point;
-            src_trans_point[0] = r00 * src_point[0] + r01 * src_point[1] + tx;
-            src_trans_point[1] = r10 * src_point[0] + r11 * src_point[1] + ty;
-
-            // Check if inlier
-            const auto& dst_point = allDstPoints[i];
-            const float dx = src_trans_point[0] - dst_point[0];
-            const float dy = src_trans_point[1] - dst_point[1];
-            const float distanceSq = dx * dx + dy * dy;
-            if (distanceSq < pixelDistanceThresholdSq) { // pixel
-                currentInliers.push_back(i);
-            }
-        }
-
-        // Update the best transformation if current one has more inliers
-        if (currentInliers.size() > bestInlierCount) {
-            bestInlierCount = currentInliers.size();
-            bestInliers = currentInliers;
-            bestTransform = transform;
-        }
-    }
-
-    if (verbose) {
-        std::cout << "RANSAC Completed.\n";
-        std::cout << "Best Inlier Count: " << bestInlierCount << " / " << matches.size() << "\n";
-    }
-
-    if (bestInlierCount < sampleSize) {
-        const Eigen::Affine2f transform_ = Eigen::Affine2f::Identity();
-        return std::make_pair(transform_, std::vector<size_t>()); // return zero inliers
-    }
-
-    // Extract inlier correspondences
-    std::vector<Eigen::Vector2f> inlierSrc, inlierDst;
-    inlierSrc.reserve(bestInliers.size());
-    inlierDst.reserve(bestInliers.size());
-    for (const auto idx : bestInliers) {
-        inlierSrc.push_back(std::move(allSrcPoints[idx]));
-        inlierDst.push_back(std::move(allDstPoints[idx]));
-    }
-
-    // Recompute the transformation using all inliers for better accuracy
-    auto finalTransform = computeRigidTransformation(inlierSrc, inlierDst);
-
-    return std::make_pair(finalTransform, bestInliers);
-}
-
-//----------------------------------------------------
-/**
  * @brief Performs RANSAC to find the best rigid transformation in world coordinates and inlier set.
  *
  * @param matches            All matched keypoints between two images. The pixels are expressed in world
@@ -774,7 +691,7 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
  * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
  * indices.
  */
-std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaWorld(
+inline std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaWorld(
     const std::vector<cv::DMatch>& matches, const std::vector<cv::KeyPoint>& keypoints1,
     const std::vector<cv::KeyPoint>& keypoints2, const bool verbose) const {
 
@@ -916,7 +833,7 @@ std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyam
  * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
  * indices.
  */
-std::pair<Eigen::Affine2f, std::vector<size_t>>
+inline std::pair<Eigen::Affine2f, std::vector<size_t>>
 PSV_BEV_LOOP::ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoints1,
                                        const std::vector<cv::KeyPoint>& keypoints2,
                                        const bool verbose) const {
@@ -1080,116 +997,23 @@ int inline PSV_BEV_LOOP::computeRansacIterations(const float inlierRatio, const 
 
 //----------------------------------------------------
 /**
- * @brief use ransac to do geometric verification (for debugging and visualization only)
+ * @brief Geometric verification of a loop candidate, layer by layer: match the ORB descriptors of
+ * each layer, estimate each layer's pose with RANSAC, and check that the poses of the layers agree.
  *
  * @param query_descriptors the descriptors of the query images (local map)
  * @param loop_descriptors the descriptors of the loop images (global map)
  * @param query_keypoints the keypoints of the query images (local map)
  * @param loop_keypoints the keypoints of the loop images (global map)
- * @return boost::optional<std::pair<Eigen::Affine2f, int>> the transformation matrix and the number of
- * inliers
+ * @return LayerVerification the inliers and pose of each layer, the layers whose poses agree, and
+ * the result of geometricVerification.
  */
-bool PSV_BEV_LOOP::geometricVerificationAndDraw(
-    const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
-    const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
-    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
-    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints,
-    const std::array<cv::Mat, NUM_LAYERS>& query_surfVarMaps,
-    const std::array<cv::Mat, NUM_LAYERS>& loop_surfVarMaps) const {
-    std::array<std::vector<cv::DMatch>, NUM_LAYERS> matches;
-    for (int i = 0; i < NUM_LAYERS; ++i) {
-        if (!query_descriptors[i].empty() && !loop_descriptors[i].empty()) {
-            matchOrbDescriptors(query_descriptors[i], loop_descriptors[i], matches[i]);
-        }
-    }
-
-    std::array<float, NUM_LAYERS> estimatedAngles;
-    std::array<Eigen::Vector2f, NUM_LAYERS> estimatedTranslations;
-    std::array<std::vector<cv::DMatch>, NUM_LAYERS> inlierMatches;
-    int layersWithEnoughMatches = 0;
-    for (size_t layer_id = 0; layer_id < NUM_LAYERS; ++layer_id) {
-        Eigen::Affine2f optimalTransform;
-        std::vector<size_t> inlierIndices;
-        try {
-            const auto ransacResult = PSV_BEV_LOOP::ransacKabschUmeyamaPixel(
-                matches[layer_id], query_keypoints[layer_id], loop_keypoints[layer_id], true);
-            optimalTransform = ransacResult.first;
-            inlierIndices = ransacResult.second;
-        } catch (const std::exception& e) {
-            // std::cerr << "RANSAC Error: " << e.what() << "\n";
-            return -1;
-        }
-
-        std::cout << "Optimal Transformation Matrix (2x3):\n" << optimalTransform.matrix() << "\n";
-
-        for (const auto idx : inlierIndices) {
-            inlierMatches[layer_id].push_back(matches[layer_id][idx]);
-        }
-
-        estimatedAngles[layer_id] =
-            std::atan2(optimalTransform(1, 0), optimalTransform(0, 0)) * 180.0f / CV_PI;
-        estimatedTranslations[layer_id] = optimalTransform.translation();
-
-        if (inlierMatches[layer_id].size() > 20)
-            layersWithEnoughMatches += 1;
-    } // END FOR
-
-    if (layersWithEnoughMatches < 2)
-        return false; // At least two layers have enough matches
-
-    // Iterate through all unique pairs of computed pose
-    std::set<int> consistentLayers;
-    for (size_t i = 0; i < NUM_LAYERS - 1; ++i) {
-        for (size_t j = i + 1; j < NUM_LAYERS; ++j) {
-            float angle_diff_ij = std::fabs(estimatedAngles[i] - estimatedAngles[j]); // Angles difference
-
-            Eigen::Vector2f point_diff =
-                estimatedTranslations[i] - estimatedTranslations[j]; // Points diffrence
-            float trans_diff_ij = std::sqrt(point_diff[0] * point_diff[0] +
-                                            point_diff[1] * point_diff[1]); // Points difference norm
-            if (angle_diff_ij < 10.0f && trans_diff_ij < 5.0f) {
-                consistentLayers.insert(i);
-                consistentLayers.insert(j);
-            }
-        }
-    }
-
-    if (consistentLayers.size() < 1)
-        return false;
-
-    // Visualization for debugging
-    for (const auto& layer_id : consistentLayers) {
-
-        cv::Mat imgInlierMatches;
-        cv::drawMatches(query_surfVarMaps[layer_id], query_keypoints[layer_id], loop_surfVarMaps[layer_id],
-                        loop_keypoints[layer_id], inlierMatches[layer_id], imgInlierMatches,
-                        cv::Scalar::all(-1), cv::Scalar::all(-1), std::vector<char>(),
-                        cv::DrawMatchesFlags::NOT_DRAW_SINGLE_POINTS);
-
-        std::string winName = "Layer " + std::to_string(layer_id + 1) + " Matches ";
-        cv::imshow(winName, imgInlierMatches);
-    }
-
-    cv::waitKey(0);
-    return false;
-}
-
-//----------------------------------------------------
-/**
- * @brief use ransac and pose consistency between layers matches to do geometric verification
- *
- * @param query_descriptors the descriptors of the query images (local map)
- * @param loop_descriptors the descriptors of the loop images (global map)
- * @param query_keypoints the keypoints of the query images (local map)
- * @param loop_keypoints the keypoints of the loop images (global map)
- * @return boost::optional<std::pair<Eigen::Affine2f, int>> the transformation matrix and the number of
- * inliers
- */
-boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerification(
+inline LayerVerification PSV_BEV_LOOP::verifyLayers(
     const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
     const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
     const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
     const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const {
+    LayerVerification out;
+    out.poses.fill(Eigen::Affine2f::Identity());
 
     std::array<std::vector<cv::DMatch>, NUM_LAYERS> matches;
 #pragma omp parallel for num_threads(NUM_LAYERS)
@@ -1202,13 +1026,12 @@ boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerifica
     std::array<float, NUM_LAYERS> estimatedAngles;
     std::array<Eigen::Vector2f, NUM_LAYERS> estimatedTranslations;
     std::array<std::vector<size_t>, NUM_LAYERS> inlierMatches;
-    std::array<Eigen::Affine2f, NUM_LAYERS> layersOptimalTransform;
     int layersWithEnoughMatches = 0;
 
     std::vector<std::exception_ptr> exceptions(NUM_LAYERS);
 #pragma omp parallel for num_threads(NUM_LAYERS)
     for (size_t layer_id = 0; layer_id < NUM_LAYERS; ++layer_id) {
-        Eigen::Affine2f optimalTransform;
+        Eigen::Affine2f optimalTransform = Eigen::Affine2f::Identity();
         std::vector<size_t> inlierIndices;
         try {
             const auto ransacResult =
@@ -1217,7 +1040,7 @@ boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerifica
             optimalTransform = ransacResult.first;
             inlierIndices = ransacResult.second;
         } catch (...) {
-            exceptions[omp_get_thread_num()] = std::current_exception();
+            exceptions[psvThreadNum()] = std::current_exception();
         }
 
         inlierMatches[layer_id] = inlierIndices;
@@ -1225,7 +1048,7 @@ boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerifica
         estimatedAngles[layer_id] = std::atan2(optimalTransform(1, 0), optimalTransform(0, 0));
         estimatedTranslations[layer_id] = optimalTransform.translation();
 
-        layersOptimalTransform[layer_id] = optimalTransform;
+        out.poses[layer_id] = optimalTransform;
         if (inlierIndices.size() > config_.ransacNumInliers)
 #pragma omp atomic
             layersWithEnoughMatches++;
@@ -1235,16 +1058,21 @@ boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerifica
     // Check for exceptions after the parallel region
     for (const auto& ex : exceptions) {
         if (ex) {
-            return boost::none;
+            return out;
         }
+    }
+
+    for (size_t layer_id = 0; layer_id < NUM_LAYERS; ++layer_id) {
+        for (const size_t idx : inlierMatches[layer_id])
+            out.inlierMatches[layer_id].push_back(matches[layer_id][idx]);
     }
 
     // We want at least two layers to have enough matches
     if (layersWithEnoughMatches < 2)
-        return boost::none;
+        return out;
 
     // Iterate through all unique pairs of computed poses
-    std::set<int> consistentLayers;
+    std::set<int>& consistentLayers = out.consistentLayers;
     for (size_t i = 0; i < NUM_LAYERS - 1; ++i) {
         for (size_t j = i + 1; j < NUM_LAYERS; ++j) {
             const float angle_diff_ij = std::fabs(estimatedAngles[i] - estimatedAngles[j]) * 180.0f /
@@ -1264,17 +1092,70 @@ boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerifica
 
     // The poses of at least two different layer levels should agree.
     if (consistentLayers.size() < 2)
-        return boost::none;
+        return out;
 
     auto it = consistentLayers.begin();
-    const Eigen::Affine2f pose = layersOptimalTransform[*it];
+    const Eigen::Affine2f pose = out.poses[*it];
     int num_inliers = inlierMatches[*it].size();
     ++it;
     num_inliers += inlierMatches[*it].size();
     ++it;
     if (it != consistentLayers.end())
         num_inliers += inlierMatches[*it].size();
-    return std::make_pair(pose, num_inliers);
+    out.result = std::make_pair(pose, num_inliers);
+    return out;
+}
+
+//----------------------------------------------------
+/**
+ * @brief use ransac and pose consistency between layers matches to do geometric verification
+ *
+ * @param query_descriptors the descriptors of the query images (local map)
+ * @param loop_descriptors the descriptors of the loop images (global map)
+ * @param query_keypoints the keypoints of the query images (local map)
+ * @param loop_keypoints the keypoints of the loop images (global map)
+ * @return boost::optional<std::pair<Eigen::Affine2f, int>> the transformation matrix and the number of
+ * inliers
+ */
+inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerification(
+    const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
+    const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
+    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
+    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const {
+    return verifyLayers(query_descriptors, loop_descriptors, query_keypoints, loop_keypoints).result;
+}
+
+//----------------------------------------------------
+/**
+ * @brief geometricVerification, and the inlier matches of each layer drawn on the BEV images
+ *
+ * @param query_surfVarMaps the BEV images of the query (local map)
+ * @param loop_surfVarMaps the BEV images of the loop candidate
+ * @param matchImages receives one image per layer: the query BEV image on the left, the loop BEV
+ * image on the right, and the RANSAC inlier matches between them
+ * @return the same as geometricVerification
+ */
+inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerificationAndDraw(
+    const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
+    const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
+    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
+    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints,
+    const std::array<cv::Mat, NUM_LAYERS>& query_surfVarMaps,
+    const std::array<cv::Mat, NUM_LAYERS>& loop_surfVarMaps,
+    std::array<cv::Mat, NUM_LAYERS>& matchImages) const {
+    const LayerVerification verification =
+        verifyLayers(query_descriptors, loop_descriptors, query_keypoints, loop_keypoints);
+
+    for (int layer_id = 0; layer_id < NUM_LAYERS; ++layer_id) {
+        matchImages[layer_id].release();
+        if (query_surfVarMaps[layer_id].empty() || loop_surfVarMaps[layer_id].empty())
+            continue;
+        cv::drawMatches(query_surfVarMaps[layer_id], query_keypoints[layer_id], loop_surfVarMaps[layer_id],
+                        loop_keypoints[layer_id], verification.inlierMatches[layer_id], matchImages[layer_id],
+                        cv::Scalar::all(-1), cv::Scalar::all(-1), std::vector<char>(),
+                        cv::DrawMatchesFlags::NOT_DRAW_SINGLE_POINTS);
+    }
+    return verification.result;
 }
 
 //----------------------------------------------------
@@ -1339,7 +1220,7 @@ PSV_BEV_LOOP::buildLayeredClouds(const typename pcl::PointCloud<PointT>::Ptr inC
     return layerClouds;
 }
 
-void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
+inline void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
                                        std::vector<cv::DMatch>& matches) const {
 
     // BFMatcher with Hamming norm for binary descriptors
@@ -1378,7 +1259,7 @@ void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc
  * @param keypoints    (output) detected ORB keypoints
  * @param descriptors  (output) ORB descriptors
  */
-void PSV_BEV_LOOP::computeOrbFromSurfaceVariation(const cv::Mat& surfVarMap,
+inline void PSV_BEV_LOOP::computeOrbFromSurfaceVariation(const cv::Mat& surfVarMap,
                                                   std::vector<cv::KeyPoint>& keypoints,
                                                   cv::Mat& descriptors) const {
     // Detect + compute descriptors
@@ -1484,7 +1365,7 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
             if (sum_vals > 1e-12) {
                 sv = lambda3 / sum_vals;
             }
-            int n = omp_get_thread_num();
+            int n = psvThreadNum();
             min_sv[n] = std::min(min_sv[n], sv);
             max_sv[n] = std::max(max_sv[n], sv);
             output_tmp.at<float>(row, col) = sv;
@@ -1520,7 +1401,7 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
 // IMPORTANT NOTICE: The use of HBST was inspired from
 // the implementation done by the authors of the article "Effectively Detecting Loop Closures using Point
 // Cloud Density Maps." by Gupta et al. All credits go to the authors.
-void PSV_BEV_LOOP::loop_closing_hbst(const int id,
+inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
                                      const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
                                      std::array<cv::Mat, NUM_LAYERS>& descIn,
                                      std::vector<int>& closures_indices) {
@@ -1619,7 +1500,7 @@ void PSV_BEV_LOOP::loop_closing_hbst(const int id,
 
 //----------------------------------------------------
 // From all the loop closure found by the HBST method, get the top N loop closure.
-std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
+inline std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
                                                              const int id, const size_t N) const {
     // Collect closure candidates in a single vector
     std::vector<ClosureCandidate> candidates;
@@ -1666,7 +1547,7 @@ std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVe
 
 //----------------------------------------------------
 // Loop closure using the HBST method
-std::vector<ClosureCandidate> PSV_BEV_LOOP::loop_closing_hbst_v1(const int id,
+inline std::vector<ClosureCandidate> PSV_BEV_LOOP::loop_closing_hbst_v1(const int id,
                                                                  const std::vector<cv::KeyPoint>& keypoints,
                                                                  const cv::Mat& desc) {
 

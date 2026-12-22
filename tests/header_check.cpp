@@ -1,20 +1,16 @@
 // Compile-and-run check: includes the header-only loop closure, builds BEV images for a
 // synthetic cloud and runs ORB on them. If this builds, the dependencies are set up
 // correctly for using psv_bev_loop.hpp in your own project.
-//
-// psv_bev_loop.hpp uses a few standard headers and OpenMP without including them itself,
-// so they must come first.
-#include <omp.h>
-
-#include <chrono>
-#include <iostream>
-#include <mutex>
-#include <random>
-#include <set>
-
+// The program has a second source file that includes the header too (header_second_tu.cpp).
+// psv_header_check_serial builds the same program without OpenMP.
 #include "psv_bev_loop.hpp"
 
+int secondTranslationUnitOrbFeatures(); // tests/header_second_tu.cpp
+
 int main() {
+    if (secondTranslationUnitOrbFeatures() != NUM_ORB_FEATURES)
+        return 1;
+
     // A 40 m x 40 m ground plane with a few "trees" (vertical cylinders).
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
     std::mt19937 rng(42);
