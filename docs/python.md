@@ -40,6 +40,13 @@ Without uv, `pip install .` in a virtual environment builds the same package.
 - A few messages of the header itself (for example "Loading vocabulary ....") are written by
   C++ directly to the process output, so `verbose=False` does not turn them off.
 
+## Docstrings
+`help()` shows the C++ comments of `include/psv_bev_loop.hpp` and `tools/common/include/psv/`.
+`scripts/gen_docstrings.py` extracts them with Doxygen into `python/src/docstrings.hpp`. After
+changing a comment, run `python3 scripts/gen_docstrings.py` and commit that file; the CI checks
+that it is up to date. The committed file is made with Doxygen 1.9.8 (Ubuntu 24.04, `apt install
+doxygen`); other versions differ in small details such as a final period.
+
 ## The pipeline
 ```python
 import psv_bev_loop as psv
