@@ -44,14 +44,42 @@ Without uv, `pip install .` in a virtual environment builds the same package.
 ```python
 import psv_bev_loop as psv
 
-params = psv.Params("config/psv_config.yaml")     # psv.Params() has the defaults
-psv.extract_sequence("data/Riverside02", "work/Riverside02", params=params, save_bev=True)
-psv.train_vocabulary(["work/KAIST03", "work/Sejong01"], "vocab/my_vocab.dbow")
-run = psv.evaluate_sequence("work/Riverside02", "results/Riverside02_dbow",
-                            backend="dbow", vocabulary="vocab/sv_vocab.dbow")
-print(run.score.max_f1, run.score.recall_at_full_precision)
-psv.score_run("results/Riverside02_dbow", "results/Riverside02_dbow_d10", distance=10.0)
+# All settings, read from the config file (psv.Params() gives the defaults)
+params = psv.Params("config/psv_config.yaml")
+
+# Step 1: scans -> keyframes and their BEV features
+psv.extract_sequence(
+    "data/Riverside02",    # input: scan folder ('generic' format: .bin scans + poses.csv)
+    "work/Riverside02",    # out: folder for keyframes.csv, config.yaml and the features
+    params=params,         # BEV, keyframe, verification and evaluation settings
+    save_bev=True,         # also keep the BEV images, needed to draw matches
+)
+
+# Step 2 (optional): train a DBoW vocabulary
+psv.train_vocabulary(
+    ["work/KAIST03", "work/Sejong01"],    # features: step-1 folders of sequences you don't evaluate
+    "vocab/my_vocab.dbow",                # out: vocabulary file (described in my_vocab.yaml)
+)
+
+# Step 3: detect loops and score them against the ground truth
+run = psv.evaluate_sequence(
+    "work/Riverside02",                   # features: the step-1 folder
+    "results/Riverside02_dbow",           # out: run folder (detections, PR curve, summary)
+    backend="dbow",                       # loop-candidate search: "dbow" or "hbst"
+    vocabulary="vocab/sv_vocab.dbow",     # vocabulary file, used by "dbow" only
+)
+print(run.score.max_f1, run.score.recall_at_full_precision)    # max F1, recall at 100 % precision
+
+# Score the same detections again with other settings (loops are not detected again)
+psv.score_run(
+    "results/Riverside02_dbow",           # run: a step-3 folder
+    "results/Riverside02_dbow_d10",       # out: folder for the new scores (default: the run folder)
+    distance=10.0,                        # a detection is a true positive within 10 m
+)
 ```
+Arguments left at their default are not shown: the table lists them, and
+`help(psv.extract_sequence)` gives the full signature.
+
 | Function | Tool | Returns |
 |---|---|---|
 | `extract_sequence(input, out, *, dataset="generic", params=None, save_bev, max_scans, overwrite, ...)` | `psv_extract` | `ExtractSummary` |
@@ -97,13 +125,19 @@ Inspecting one detection of a run:
 ```python
 import matplotlib.pyplot as plt
 
-seq = psv.ExtractedSequence("work/Riverside02")      # extracted with save_bev=True
-d = psv.read_detections_csv("results/Riverside02_dbow/detections.csv")[0]
-detector = psv.Detector(seq.params)
-v, images = detector.verify_and_draw(seq.load_features(d.query, bev=True),
-                                     seq.load_features(d.match, bev=True))
-print(v)
-plt.imshow(images[0]); plt.show()
+seq = psv.ExtractedSequence("work/Riverside02")    # a step-1 folder, extracted with save_bev=True
+d = psv.read_detections_csv("results/Riverside02_dbow/detections.csv")[0]  # first detection
+print(d)                                           # query keyframe, matched keyframe, inliers
+detector = psv.Detector(seq.params)                # same settings as the extraction
+
+# Verify the pair again and draw the RANSAC inlier matches of each layer
+v, images = detector.verify_and_draw(
+    seq.load_features(d.query, bev=True),          # query: its features and BEV images
+    seq.load_features(d.match, bev=True),          # candidate: the keyframe it was matched to
+)
+print(v)                                           # inliers and motion, or None if rejected
+plt.imshow(images[0][..., ::-1])                   # layer 0; OpenCV images are BGR, matplotlib RGB
+plt.show()
 ```
 
 ## Examples
