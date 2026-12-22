@@ -17,6 +17,8 @@ This compiles the module with CMake and installs it in `.venv/`, together with n
 matplotlib. The module finds the C++ libraries where they were at build time, so later
 sessions need neither the conda environment nor `LD_LIBRARY_PATH`. After a change to the C++
 code, rebuild with `uv sync --reinstall-package psv-bev-loop`. `uv run pytest` runs the tests.
+In a shell where ROS 2 is sourced, run `env -u PYTHONPATH uv run pytest` instead: pytest would
+otherwise load ROS's pytest plugins from `PYTHONPATH`, and they fail outside the ROS Python.
 
 Without uv, `pip install .` in a virtual environment builds the same package.
 
