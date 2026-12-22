@@ -10,6 +10,7 @@ static_assert(NUM_LAYERS == psv::kNumLayers, "psv::kNumLayers must match NUM_LAY
 
 namespace psv {
 
+/// The header's Config built from Params, as the tools and the Python pipeline use it.
 inline Config toHeaderConfig(const Params& p) {
     Config c; // keeps the header defaults for fields we do not expose (e.g. trainframes_min)
     c.grid_step = p.bev.grid_step;
