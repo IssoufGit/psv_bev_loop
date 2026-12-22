@@ -20,6 +20,16 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/**
+ * @file psv_bev_loop.hpp
+ * @brief Loop closure detection on layered surface-variation BEV images (header only).
+ *
+ * A point cloud is split into NUM_LAYERS height layers. Each layer becomes a bird's-eye-view (BEV)
+ * image of the surface variation of its points, and ORB features are extracted from each image.
+ * Loop candidates are found with a DBoW3 vocabulary or an HBST tree, then accepted or rejected by a
+ * geometric verification across the layers (PSV_BEV_LOOP::geometricVerification).
+ */
+
 #ifndef _PSV_BEV_LOOP_H_
 #define _PSV_BEV_LOOP_H_
 
@@ -65,9 +75,10 @@
 #include "srrg_hbst/types/binary_tree.hpp"
 #include <DBoW3.h>
 
+/// Number of height layers, and so of BEV images, per point cloud.
 constexpr int NUM_LAYERS = 3;
 
-// Index of the calling thread in an OpenMP parallel loop (0 without OpenMP).
+/// @return Index of the calling thread in an OpenMP parallel loop (0 without OpenMP).
 inline int psvThreadNum() {
 #ifdef _OPENMP
     return omp_get_thread_num();
@@ -75,147 +86,185 @@ inline int psvThreadNum() {
     return 0;
 #endif
 }
+/// Default maximum number of ORB keypoints per layer image (Config::num_orb_features).
 constexpr int NUM_ORB_FEATURES = 500;
 
+/// Size of an ORB descriptor in bits, as stored in the HBST tree.
 static constexpr int descriptor_size_bits_ = 256;
+/// An ORB descriptor in the HBST tree, with its keypoint and the id of its keyframe.
 using Matchable = srrg_hbst::BinaryMatchable<cv::KeyPoint, descriptor_size_bits_>;
+/// A node of the HBST tree.
 using Node = srrg_hbst::BinaryNode<Matchable>;
+/// The HBST tree (Hamming distance embedding binary search tree) used by loop_closing_hbst.
 using Tree = srrg_hbst::BinaryTree<Node>;
 
+/// Settings of the BEV images, the layers, the ORB features and the geometric verification.
 struct Config {
-    float grid_step = 0.30f;  // Pixel size in BEV projection
-    float max_range = 100.0f; //  points beyond this range are ignored
-    // Use the first trainframes_min frames to train the BOW (not used for now, for online vocabulary
-    // training)
+    float grid_step = 0.30f;  ///< Size of a BEV pixel [m].
+    /// Half width of the square BEV area [m]: points with |x| or |y| larger are ignored.
+    float max_range = 100.0f;
+    /// trainVocab does nothing until this many keyframes were added with addFrameToTrainingVecBow.
     int trainframes_min = 400;
-    std::array<float, NUM_LAYERS> hRef = {0.5f, 1.0f, 1.0f}; // layers local heights
-    float layer_coarse_step = 1.5f;                          // Grid size used for layers separation
+    /// Height of each layer [m]. In each cell of the coarse grid, layer 0 starts at the lowest point
+    /// and the layers are stacked upward; points above the last layer are dropped.
+    std::array<float, NUM_LAYERS> hRef = {0.5f, 1.0f, 1.0f};
+    /// Size of the cells of the coarse grid [m] whose lowest point is the bottom of the layers.
+    float layer_coarse_step = 1.5f;
+    /// A layer counts in the verification only with more than this many RANSAC inliers. Also the
+    /// minimum number of inliers of a candidate in loop_closing_hbst.
     size_t ransacNumInliers = 20;
 
-    // Ransac inlier distance threshold
-    float inlierDistThSq = 1.5f * 1.5f; // Inlier distance threshold in the RANSAC (squared to avoid sqrt)
+    /// A match is a RANSAC inlier if its distance after the transform is below the square root of
+    /// this [m^2] (squared to avoid the square root).
+    float inlierDistThSq = 1.5f * 1.5f;
 
-    // Pose consistency check threshold (between poses computed from different layers)
-    float angleTh = 10.0f; // [degree]
-    float distTh = 1.5f;   // [meter]
+    /// Two layers agree if their RANSAC rotations differ by less than angleTh [degree] and their
+    /// translations by less than distTh [m].
+    float angleTh = 10.0f;
+    float distTh = 1.5f; ///< See angleTh.
 
-    int hamming_distance_threshold = 50; // If using SRRG_HBST
-    bool ransac_verbose_flag = false;
+    /// Largest Hamming distance of a descriptor match in the HBST tree (loop_closing_hbst).
+    int hamming_distance_threshold = 50;
+    bool ransac_verbose_flag = false; ///< Print the RANSAC inlier count of each layer.
 
-    // Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
-    // (d_min + d_max) / 2 of the layer's match distances. Off by default.
+    /// Before RANSAC, keep only the ORB matches whose Hamming distance is at most the midpoint
+    /// (d_min + d_max) / 2 of the layer's match distances. Off by default.
     bool prune_matches = false;
 
-    // Keep a match only if the two descriptors are each other's nearest neighbour (mutual match,
-    // cv::BFMatcher crossCheck). Off by default. On MulRan Riverside02 it raised max F1 by ~0.04
-    // and recall at 100% precision by ~0.10, at twice the matching cost.
+    /// Keep a match only if the two descriptors are each other's nearest neighbour (mutual match,
+    /// cv::BFMatcher crossCheck). Off by default. It generaly raised max F1
+    /// and recall at 100% precision, at twice the matching cost.
     bool cross_check_matches = false;
 
-    // Maximum number of ORB keypoints per layer image.
+    /// Maximum number of ORB keypoints per layer image.
     int num_orb_features = NUM_ORB_FEATURES;
 
-    // RANSAC iterations per layer. Each iteration fits a transform to 2 random matches. If a
-    // fraction w of the matches is correct, N iterations find an all-correct pair with
-    // probability P = 1 - (1 - w^2)^N; with N = 210, P >= 0.99 for w >= 0.15.
+    /// RANSAC iterations per layer. Each iteration fits a transform to 2 random matches. If a
+    /// fraction w of the matches is correct, N iterations find an all-correct pair with
+    /// probability P = 1 - (1 - w^2)^N; with N = 210, P >= 0.99 for w >= 0.15.
     int ransac_iterations = 210;
 };
 
+/// A keyframe for the caller to keep: its BEV images, ORB features and position. The class does
+/// not use it.
 template <typename PointT>
 struct LoopLocalMapType {
-    unsigned int index; // Unique identifier
-    std::array<cv::Mat, 3> surfVarMaps;
-    std::array<std::vector<cv::KeyPoint>, 3> keypoints;
-    std::array<cv::Mat, 3> descriptors;
-    int num_inliers;
-    Eigen::Vector3d mean_position;
-    pcl::PointCloud<PointT> firstLayerCloud;
+    unsigned int index;                                 ///< Unique identifier
+    std::array<cv::Mat, 3> surfVarMaps;                 ///< BEV image of each layer
+    std::array<std::vector<cv::KeyPoint>, 3> keypoints; ///< ORB keypoints of each layer
+    std::array<cv::Mat, 3> descriptors;                 ///< ORB descriptors of each layer
+    int num_inliers;                                    ///< Number of inliers, set by the caller
+    Eigen::Vector3d mean_position;                      ///< Mean position, set by the caller
+    pcl::PointCloud<PointT> firstLayerCloud;            ///< The points of layer 0
 };
 
+/// A loop closure candidate found with the HBST tree.
 struct ClosureCandidate {
-    int source_id = -1;
-    int target_id = -1;
-    Eigen::Matrix4d pose = Eigen::Matrix4d::Identity();
+    int source_id = -1; ///< The earlier keyframe
+    int target_id = -1; ///< The query keyframe
+    Eigen::Matrix4d pose = Eigen::Matrix4d::Identity(); ///< Not set: identity
+    /// RANSAC inliers (loop_closing_hbst) or number of HBST matches (FindTopNClosures)
     size_t number_of_inliers = 0;
 };
 
-// What the geometric verification found, layer by layer (see PSV_BEV_LOOP::verifyLayers).
+/// What the geometric verification found, layer by layer (see PSV_BEV_LOOP::verifyLayers).
 struct LayerVerification {
-    std::array<std::vector<cv::DMatch>, NUM_LAYERS> inlierMatches; // RANSAC inliers of each layer
-    std::array<Eigen::Affine2f, NUM_LAYERS> poses;                  // RANSAC pose of each layer
-    std::set<int> consistentLayers; // layers whose pose agrees with the pose of another layer
-    boost::optional<std::pair<Eigen::Affine2f, int>> result; // as returned by geometricVerification
+    std::array<std::vector<cv::DMatch>, NUM_LAYERS> inlierMatches; ///< RANSAC inliers of each layer
+    std::array<Eigen::Affine2f, NUM_LAYERS> poses;                  ///< RANSAC pose of each layer
+    std::set<int> consistentLayers; ///< Layers whose pose agrees with the pose of another layer
+    boost::optional<std::pair<Eigen::Affine2f, int>> result; ///< As returned by geometricVerification
 };
 
+/**
+ * @brief Loop closure detector on layered surface-variation BEV images.
+ *
+ * Builds the layers of a point cloud (buildLayeredClouds), their BEV images
+ * (computeSurfaceVariationSingleLayer) and ORB features (computeOrbFromSurfaceVariation); finds loop
+ * candidates with a DBoW3 database (queryLoop) or an HBST tree (loop_closing_hbst); and verifies
+ * them geometrically (geometricVerification). The database and the tree are protected by a mutex.
+ */
 class PSV_BEV_LOOP {
 public:
     explicit PSV_BEV_LOOP();
     explicit PSV_BEV_LOOP(const Config& config);
 
-    // Cleanup the database during destruction (We only use smart pointers, they will be automatically
-    // managed)
+    /// Cleanup the database during destruction (We only use smart pointers, they will be automatically
+    /// managed)
     ~PSV_BEV_LOOP() {}
 
-    // Convert cv::Mat descriptor to std::vector of vector bag of word
-    // Each image has NUM_LAYERS desciptors.
-    inline void combineDescriptors(const std::array<cv::Mat, NUM_LAYERS>& descriptors, cv::Mat& vecBow) const;
+    /// Stack the descriptors of the layers into one matrix: the rows of layer 0, then 1, then 2.
+    inline void combineDescriptors(const std::array<cv::Mat, NUM_LAYERS>& descriptors,
+                                   cv::Mat& desc_combined) const;
 
-    // Add orb descriptor from frame to the training BoW vector
+    /// Add orb descriptor from frame to the training BoW vector
     void addFrameToTrainingVecBow(const std::array<cv::Mat, NUM_LAYERS>& descriptors);
 
-    // Training the vocabulary from scratch. If used, it will also initialize the database.
+    /// Training the vocabulary from scratch. If used, it will also initialize the database.
     void trainVocab();
 
-    // Load an existing vocabulary from file
+    /// Load an existing vocabulary from file
     void loadVocab(const std::string& voc_file);
 
-    // Add a new local map to LCD database.
+    /// Add a new local map to LCD database.
     void addFrameToDatabase(const std::vector<size_t>& frame_indices,
                             const std::array<cv::Mat, NUM_LAYERS>& descriptors);
 
-    // Add single frame (You cannot use the above and this one in the same session.)
+    /// Add single frame (You cannot use the above and this one in the same session.)
     void addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors);
 
-    // Get the indices of frames in a given local map that exist in the database.
+    /// Get the indices of frames in a given local map that exist in the database.
     std::vector<size_t> getLocalMapFrameIndices(const int localMap_id) const;
 
-    // Query loop closure candidates for the current local map with the given descriptors.
+    /// Query loop closure candidates for the current local map with the given descriptors: the 20
+    /// best DBoW3 matches among the database entries with an id up to max_id, best first.
     void queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descriptors, const int max_id,
-                   std::vector<int>& loo_indices);
+                   std::vector<int>& loop_indices);
 
-    // Matching ORB descriptors using Brute-Force matcher (mutual matches only if
-    // config_.cross_check_matches, pruned if config_.prune_matches).
+    /// Matching ORB descriptors using Brute-Force matcher (mutual matches only if
+    /// config_.cross_check_matches, pruned if config_.prune_matches). Each match has a row of desc1
+    /// as queryIdx and a row of desc2 as trainIdx.
+    /// @param desc1   Descriptors of the query, one per row.
+    /// @param desc2   Descriptors of the candidate, one per row.
+    /// @param matches Receives the matches.
     void matchOrbDescriptors(const cv::Mat& desc1, const cv::Mat& desc2,
                              std::vector<cv::DMatch>& matches) const;
 
     //--- For HBST
+    /// Add keyframe `id` to the HBST tree and find its loop candidates (see the definition).
     void loop_closing_hbst(const int id, const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
                            std::array<cv::Mat, NUM_LAYERS>& descIn, std::vector<int>& closures_indices);
 
+    /// Add keyframe `id` to the HBST tree and return the 100 keyframes with the most matches, without RANSAC.
     std::vector<ClosureCandidate>
     loop_closing_hbst_v1(const int id, const std::vector<cv::KeyPoint>& keypoints, const cv::Mat& desc);
 
+    /// The N keyframes with the most HBST matches with keyframe `id`, best first.
     std::vector<ClosureCandidate> FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
                                                    const int id, const size_t N) const;
 
     //--- 2D Pose Estimation and geometry verification
+    /// Least-squares 2D rigid transform (Kabsch-Umeyama) mapping srcPoints onto dstPoints.
     Eigen::Affine2f computeRigidTransformation(const std::vector<Eigen::Vector2f>& srcPoints,
                                                const std::vector<Eigen::Vector2f>& dstPoints) const;
 
+    /// Least-squares 3D rigid transform (Kabsch-Umeyama) mapping srcPoints onto dstPoints.
     Eigen::Affine3f computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& srcPoints,
                                                  const std::vector<Eigen::Vector3f>& dstPoints) const;
 
+    /// RANSAC fit of a 2D rigid transform to keypoint matches, in metres (see the definition).
     std::pair<Eigen::Affine2f, std::vector<size_t>>
     ransacKabschUmeyamaWorld(const std::vector<cv::DMatch>& matches,
                              const std::vector<cv::KeyPoint>& keypoints1,
                              const std::vector<cv::KeyPoint>& keypoints2, const bool verbose = false) const;
 
+    /// The same, with keypoints1[i] matched to keypoints2[i].
     std::pair<Eigen::Affine2f, std::vector<size_t>>
     ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoints1,
                              const std::vector<cv::KeyPoint>& keypoints2, const bool verbose = false) const;
 
-    // Same verification and result as geometricVerification. matchImages receives, for each
-    // layer, its RANSAC inlier matches drawn between the query and loop BEV images (left empty if
-    // one of the two BEV images is empty).
+    /// Same verification and result as geometricVerification. matchImages receives, for each
+    /// layer, its RANSAC inlier matches drawn between the query and loop BEV images (left empty if
+    /// one of the two BEV images is empty).
     boost::optional<std::pair<Eigen::Affine2f, int>>
     geometricVerificationAndDraw(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
                                  const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
@@ -225,66 +274,73 @@ public:
                                  const std::array<cv::Mat, NUM_LAYERS>& loop_surfVarMaps,
                                  std::array<cv::Mat, NUM_LAYERS>& matchImages) const;
 
+    /// Geometric verification to discard invalid loop closures. Returns the pose of the first agreeing
+    /// layer (query to loop candidate, in metres) and the summed inliers of the agreeing layers, or
+    /// boost::none if the candidate is rejected.
     boost::optional<std::pair<Eigen::Affine2f, int>>
     geometricVerification(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
                           const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
                           const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
                           const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const;
 
-    // Compute maximum ransac iteration based on parameters
+    /// Compute maximum ransac iteration based on parameters
     inline int computeRansacIterations(const float inlierRatio, const float desiredProbability,
                                        const int sampleSize) const;
 
+    /// Split a point cloud into NUM_LAYERS height layers (see Config::hRef).
     template <typename PointT>
     std::vector<pcl::PointCloud<PointT>>
     buildLayeredClouds(const typename pcl::PointCloud<PointT>::Ptr inCloud) const;
 
+    /// Detect ORB keypoints in a BEV image and compute their descriptors.
     void computeOrbFromSurfaceVariation(const cv::Mat& surfVarMap, std::vector<cv::KeyPoint>& keypoints,
                                         cv::Mat& descriptors) const;
 
+    /// Compute the surface variation BEV image of a single layer. It receives the point cloud
+    /// corresponding to that layer.
     template <typename PointT>
     void computeSurfaceVariationSingleLayer(const pcl::PointCloud<PointT>& cloud, cv::Mat& output) const;
 
     inline bool empty() const;
     inline Config getConfig() const;
     inline void setConfig(Config config);
-    inline size_t size() const; // return the size of the database
+    inline size_t size() const; ///< Return the size of the database
     inline void clearData();
 
 private:
-    // The verification shared by geometricVerification and geometricVerificationAndDraw.
+    /// The verification shared by geometricVerification and geometricVerificationAndDraw.
     LayerVerification verifyLayers(const std::array<cv::Mat, NUM_LAYERS>& query_descriptors,
                                    const std::array<cv::Mat, NUM_LAYERS>& loop_descriptors,
                                    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
                                    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const;
 
-    std::unique_ptr<DBoW3::Vocabulary> vocab_ = nullptr;
-    std::unique_ptr<DBoW3::Database> dataBase_ = nullptr;
-    cv::Ptr<cv::DescriptorExtractor> orb_extractor_;
+    std::unique_ptr<DBoW3::Vocabulary> vocab_ = nullptr; ///< Loaded or trained vocabulary
+    std::unique_ptr<DBoW3::Database> dataBase_ = nullptr; ///< Keyframes searched by queryLoop
+    cv::Ptr<cv::DescriptorExtractor> orb_extractor_;      ///< ORB detector of the BEV images
 
-    // BoW descriptors used to train a new vocabulary
+    /// BoW descriptors used to train a new vocabulary
     std::vector<cv::Mat> trainingVecBow_;
 
-    // This will contain the descriptors of the local maps used to train the vocabulary
-    // They will be added to the database when the vocabulary is trained
+    /// This will contain the descriptors of the local maps used to train the vocabulary
+    /// They will be added to the database when the vocabulary is trained
     std::vector<std::array<cv::Mat, NUM_LAYERS>> rawDescriptorsUsedInTraining_;
 
-    Config config_;
-    int countAddedTrainingFrames_;
+    Config config_;                ///< Current settings
+    int countAddedTrainingFrames_; ///< Keyframes added with addFrameToTrainingVecBow
 
-    const int k_ = 10; // This parameter along with L determine the number of words as k^L
-    const int L_ = 3;
-    const DBoW3::WeightingType weight_ = DBoW3::TF_IDF;
-    const DBoW3::ScoringType scoring_ = DBoW3::L1_NORM;
+    const int k_ = 10; ///< Branching factor of the vocabulary tree: at most k^L words
+    const int L_ = 3;  ///< Depth of the vocabulary tree
+    const DBoW3::WeightingType weight_ = DBoW3::TF_IDF; ///< Word weighting of a trained vocabulary
+    const DBoW3::ScoringType scoring_ = DBoW3::L1_NORM;  ///< Score between two BoW vectors
 
-    // We will save the indices of the frames that make up a local map
+    /// We will save the indices of the frames that make up a local map
     std::vector<std::vector<size_t>> localMapFrameIndices_;
 
-    // HBST
+    /// HBST matches of the last keyframe added, for each earlier keyframe
     Tree::MatchVectorMap descriptor_matches_;
-    std::unique_ptr<Tree> hbst_binary_tree_ = std::make_unique<Tree>();
+    std::unique_ptr<Tree> hbst_binary_tree_ = std::make_unique<Tree>(); ///< HBST tree of all keyframes
 
-    mutable std::mutex mtx_; // Mutex to protect the shared ressources particularly the dataBase.
+    mutable std::mutex mtx_; ///< Mutex to protect the shared ressources particularly the dataBase.
 };
 
 // Member functions definitions
@@ -334,6 +390,7 @@ inline PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
 //----------------------------------------------------
 /**
  *   @brief Check if the database is empty.
+ *   @return true if there is no database yet or it has no entry.
  */
 inline bool PSV_BEV_LOOP::empty() const {
     std::lock_guard<std::mutex> lock(mtx_);
@@ -346,6 +403,7 @@ inline bool PSV_BEV_LOOP::empty() const {
 //----------------------------------------------------
 /**
  *   @brief Get the configuration parameters for the loop closure detection.
+ *   @return A copy of the current settings.
  */
 inline Config PSV_BEV_LOOP::getConfig() const {
     return config_;
@@ -354,6 +412,7 @@ inline Config PSV_BEV_LOOP::getConfig() const {
 //----------------------------------------------------
 /**
  *   @brief Set the configuration parameters for the loop closure detection.
+ *   @param config The new settings; the ORB detector takes its num_orb_features.
  */
 inline void PSV_BEV_LOOP::setConfig(Config config) {
     config_ = config;
@@ -365,6 +424,7 @@ inline void PSV_BEV_LOOP::setConfig(Config config) {
 //----------------------------------------------------
 /**
  *   @brief Get the number of frames stored in the loop closure database.
+ *   @return The number of entries of the database, which must exist (loadVocab or trainVocab).
  */
 inline size_t PSV_BEV_LOOP::size() const {
     std::lock_guard<std::mutex> lock(mtx_);
@@ -521,6 +581,7 @@ inline void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYER
  * @brief Get the indices of the individual scans which were used to create a given local map. This was saved
  * when adding the local map to the database
  * @param localMap_id the id of the local map in the database
+ * @return The indices of its scans.
  */
 inline std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
     std::lock_guard<std::mutex> lock(mtx_);
@@ -684,12 +745,20 @@ PSV_BEV_LOOP::computeRigidTransformation3D(const std::vector<Eigen::Vector3f>& s
 /**
  * @brief Performs RANSAC to find the best rigid transformation in world coordinates and inlier set.
  *
- * @param matches            All matched keypoints between two images. The pixels are expressed in world
- * coordinate first.
+ * The keypoints are converted from pixels (u, v) to metres: x = (u + 1/2) s - r, y = r - (v + 1/2) s,
+ * with s = Config::grid_step and r = Config::max_range. Each of the Config::ransac_iterations
+ * iterations fits a transform to 2 random matches (computeRigidTransformation); a match is an inlier
+ * if its squared distance after the transform is below Config::inlierDistThSq. The transform is then
+ * fitted again to the inliers of the best iteration. With 2 matches or fewer, or fewer than 2
+ * inliers, the result is the identity and no inliers.
+ *
+ * @param matches            All matched keypoints between two images (queryIdx in keypoints1,
+ * trainIdx in keypoints2).
  * @param keypoints1         Keypoints from the first image.
  * @param keypoints2         Keypoints from the second image.
- * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
- * indices.
+ * @param verbose            Print the best inlier count.
+ * @return std::pair<Eigen::Affine2f, std::vector<size_t>> The transform from keypoints1 to keypoints2
+ * in metres, and the indices in `matches` of the inliers.
  */
 inline std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabschUmeyamaWorld(
     const std::vector<cv::DMatch>& matches, const std::vector<cv::KeyPoint>& keypoints1,
@@ -825,13 +894,14 @@ inline std::pair<Eigen::Affine2f, std::vector<size_t>> PSV_BEV_LOOP::ransacKabsc
 
 /**
  * @brief Performs RANSAC to find the best rigid transformation in world coordinates and inlier set.
- * Assuming keypoints1 and 2 matches by indices
+ * Assuming keypoints1 and 2 matches by indices: keypoints1[i] is matched to keypoints2[i]. Otherwise
+ * the same as the overload that takes matches.
  *
- * @param matches            All matched keypoints between two images.
  * @param keypoints1         Keypoints from the first image.
- * @param keypoints2         Keypoints from the second image.
- * @return std::pair<Eigen::Affine2f, std::vector<int>> Pair containing the transformation matrix and inlier
- * indices.
+ * @param keypoints2         Keypoints from the second image, as many as keypoints1.
+ * @param verbose            Print the best inlier count.
+ * @return std::pair<Eigen::Affine2f, std::vector<size_t>> The transform from keypoints1 to keypoints2
+ * in metres, and the indices of the inlier pairs.
  */
 inline std::pair<Eigen::Affine2f, std::vector<size_t>>
 PSV_BEV_LOOP::ransacKabschUmeyamaWorld(const std::vector<cv::KeyPoint>& keypoints1,
@@ -1129,6 +1199,10 @@ inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricV
 /**
  * @brief geometricVerification, and the inlier matches of each layer drawn on the BEV images
  *
+ * @param query_descriptors the descriptors of the query images (local map)
+ * @param loop_descriptors the descriptors of the loop images (global map)
+ * @param query_keypoints the keypoints of the query images (local map)
+ * @param loop_keypoints the keypoints of the loop images (global map)
  * @param query_surfVarMaps the BEV images of the query (local map)
  * @param loop_surfVarMaps the BEV images of the loop candidate
  * @param matchImages receives one image per layer: the query BEV image on the left, the loop BEV
@@ -1255,7 +1329,7 @@ inline void PSV_BEV_LOOP::matchOrbDescriptors(const cv::Mat& desc1, const cv::Ma
 /**
  * @brief compute ORB keypoints + descriptors from a surface variation BEV image.
  *
- * @param surfVarMap   The surface variation BEV image (CV_32F).
+ * @param surfVarMap   The surface variation BEV image (CV_8U, from computeSurfaceVariationSingleLayer).
  * @param keypoints    (output) detected ORB keypoints
  * @param descriptors  (output) ORB descriptors
  */
@@ -1269,10 +1343,15 @@ inline void PSV_BEV_LOOP::computeOrbFromSurfaceVariation(const cv::Mat& surfVarM
 //----------------------------------------------------
 /**
  * @brief Compute a surface variation BEV image from a single cloud (already filtered).
- *        We do a fine grid of stepFine, covering [-d,d], same bounding as before.
+ *
+ * The image covers [-max_range, max_range] in x and y with pixels of Config::grid_step. In each
+ * pixel, the surface variation is lambda3 / (lambda1 + lambda2 + lambda3), with lambda3 the
+ * smallest eigenvalue of the covariance of the pixel's points; pixels with fewer than 3 points are 0.
+ * The image is then min-max normalised to 0..255.
  *
  * @param cloud     The filtered cloud (e.g., layer 1).
- * @param output    CV_32F output (heightFine x widthFine)
+ * @param output    CV_8U output, one row per pixel of y (y decreasing down the image), one column
+ * per pixel of x
  */
 template <typename PointT>
 void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<PointT>& cloud,
@@ -1394,13 +1473,25 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
 }
 
 //----------------------------------------------------
-// Use the HBST method to find the loop candidates. The descriptors are still from our surface variation BEV
-// projections. After finding the loop candidates using the HBST method, we still need to refine the loop
-// candidates using our geometric verification approach.
-//
-// IMPORTANT NOTICE: The use of HBST was inspired from
-// the implementation done by the authors of the article "Effectively Detecting Loop Closures using Point
-// Cloud Density Maps." by Gupta et al. All credits go to the authors.
+/**
+ * @brief Use the HBST method to find the loop candidates. The descriptors are still from our surface
+ * variation BEV projections. After finding the loop candidates using the HBST method, we still need
+ * to refine the loop candidates using our geometric verification approach.
+ *
+ * The descriptors of the layers are added to the tree as keyframe `id`, except those within Hamming
+ * distance 35 of another descriptor of the same keyframe. For each earlier keyframe more than 5 ids
+ * older, with more than 2 HBST matches, RANSAC (ransacKabschUmeyamaWorld) is run on the matched
+ * keypoints; the keyframe is a candidate if it has more than Config::ransacNumInliers inliers.
+ *
+ * IMPORTANT NOTICE: The use of HBST was inspired from the implementation done by the authors of the
+ * article "Effectively Detecting Loop Closures using Point Cloud Density Maps." by Gupta et al. All
+ * credits go to the authors.
+ *
+ * @param id               Id of the query keyframe.
+ * @param keypointsIn      ORB keypoints of each layer.
+ * @param descIn           ORB descriptors of each layer.
+ * @param closures_indices Receives the ids of up to 20 candidates, most inliers first.
+ */
 inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
                                      const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
                                      std::array<cv::Mat, NUM_LAYERS>& descIn,
@@ -1499,7 +1590,14 @@ inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
 }
 
 //----------------------------------------------------
-// From all the loop closure found by the HBST method, get the top N loop closure.
+/**
+ * @brief From all the loop closure found by the HBST method, get the top N loop closure.
+ *
+ * @param descriptor_matches_ HBST matches of keyframe `id`, for each earlier keyframe.
+ * @param id                  Id of the query keyframe; keyframes within 5 ids of it are skipped.
+ * @param N                   Number of candidates to return.
+ * @return The candidates, most matches first (number_of_inliers is the number of matches).
+ */
 inline std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::MatchVectorMap& descriptor_matches_,
                                                              const int id, const size_t N) const {
     // Collect closure candidates in a single vector
@@ -1546,7 +1644,15 @@ inline std::vector<ClosureCandidate> PSV_BEV_LOOP::FindTopNClosures(const Tree::
 }
 
 //----------------------------------------------------
-// Loop closure using the HBST method
+/**
+ * @brief Loop closure using the HBST method: add keyframe `id` to the HBST tree and return
+ * FindTopNClosures with N = 100. The candidates are not verified; prints the HBST time.
+ *
+ * @param id        Id of the keyframe.
+ * @param keypoints Its ORB keypoints.
+ * @param desc      Its ORB descriptors, one row per keypoint.
+ * @return The candidates, most matches first.
+ */
 inline std::vector<ClosureCandidate> PSV_BEV_LOOP::loop_closing_hbst_v1(const int id,
                                                                  const std::vector<cv::KeyPoint>& keypoints,
                                                                  const cv::Mat& desc) {
