@@ -170,7 +170,9 @@ print(run.score.max_f1)
 The four steps (`extract_sequence`, `train_vocabulary`, `evaluate_sequence`, `score_run`) run
 the same code as the tools and write the same files. Their building blocks (`Detector`,
 `ExtractedSequence`, ...) and the algorithm class `PsvBevLoop` are described in
-[docs/python.md](docs/python.md).
+[docs/python.md](docs/python.md). Examples: `examples/run_pipeline.py` (the quick start in
+Python), `examples/inspect_detection.py` (the matches of one detection) and the notebook
+`examples/pipeline.ipynb` (each step, with figures).
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

@@ -38,8 +38,7 @@ Without uv, `pip install .` in a virtual environment builds the same package.
   them off. Warnings go through `warnings.warn`. Errors raise `RuntimeError` or `ValueError`.
 - Long C++ calls release the GIL, so other Python threads keep running.
 - A few messages of the header itself (for example "Loading vocabulary ....") are written by
-  C++ to the process output: in Jupyter they appear in the terminal that runs the kernel, not
-  in the cell.
+  C++ directly to the process output, so `verbose=False` does not turn them off.
 
 ## The pipeline
 ```python
@@ -104,6 +103,15 @@ v, images = detector.verify_and_draw(seq.load_features(d.query, bev=True),
 print(v)
 plt.imshow(images[0]); plt.show()
 ```
+
+## Examples
+- `examples/run_pipeline.py`: convert (with `--bag`), extract, evaluate with DBoW and HBST, and
+  plot, like `examples/run_mulran.sh`.
+- `examples/inspect_detection.py`: lists the detections of a run with TP/FP (`--list`), verifies
+  one pair again and writes the match image of each layer.
+- `examples/pipeline.ipynb`: the pipeline cell by cell, with a look inside one keyframe and at
+  the verification of a true and a false positive. It needs the `notebook` dependency group:
+  `uv sync --group notebook`, then `uv run jupyter lab examples/pipeline.ipynb`.
 
 ## The algorithm class
 `PsvBevLoop(config)` wraps `PSV_BEV_LOOP`. `Config` mirrors the header's `Config`, with its
