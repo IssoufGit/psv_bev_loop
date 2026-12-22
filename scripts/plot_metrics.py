@@ -174,6 +174,21 @@ def plot_tp_threshold(plt, runs, title):
 FIGURES = (("pr", plot_pr), ("pr_threshold", plot_pr_threshold), ("tp_threshold", plot_tp_threshold))
 
 
+def load_runs(inputs, labels=None):
+    """(label, curve, max F1) of each run folder or pr_curve.csv; labels default to folder names."""
+    runs = []
+    for i, inp in enumerate(map(Path, inputs)):
+        curve, path = read_curve(inp)
+        label = labels[i] if labels else (inp.name if inp.is_dir() else path.parent.name or path.stem)
+        runs.append((label, curve, summarize(curve)[0]))
+    return runs
+
+
+def draw(plt, runs, title=None):
+    """The three figures, as (name, matplotlib figure) pairs. Call apply_style first."""
+    return [(name, plot(plt, runs, title)) for name, plot in FIGURES]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="+", type=Path, help="run folders or pr_curve.csv files")
@@ -199,19 +214,15 @@ def main():
     apply_style(matplotlib, pgf)
     import matplotlib.pyplot as plt
 
-    runs = []
+    runs = load_runs(args.inputs, args.labels)
     print(f"{'run':<28} {'max F1':>7} {'at inliers':>10} {'R@100%P':>8}")
-    for i, inp in enumerate(args.inputs):
-        curve, path = read_curve(inp)
-        label = args.labels[i] if args.labels else (inp.name if inp.is_dir() else path.parent.name or path.stem)
+    for label, curve, _ in runs:
         best_f1, best_t, r100 = summarize(curve)
         print(f"{label:<28} {best_f1:7.3f} {(f'{best_t:g}' if best_t is not None else '-'):>10} {r100:8.3f}")
-        runs.append((label, curve, best_f1))
 
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-    for name, plot in FIGURES:
-        fig = plot(plt, runs, args.title)
+    for name, fig in draw(plt, runs, args.title):
         if args.out:
             out = args.out / f"{name}.{args.format}"
             fig.savefig(out)
