@@ -212,16 +212,20 @@ Python), `examples/inspect_detection.py` (the matches of one detection) and the 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Citation
-If you use this code in your research or experimental work, please cite our paper (and leave a star):
+If you use this code in your research or experimental work, please cite our paper:
 
-```
+```bibtex
 @article{psv_lcd,
-title = {PSV-LCD: Point cloud Surface Variation based Loop Closure Detection},
-journal = {IFAC-PapersOnLine},
-note = {8th IFAC Conference on Sensing, Control and Automation Technologies for Agriculture AGRICONTROL 2025},
-year={2025}
-author = {Issouf Ouattara and Arto Visala},
-keywords = {loop closure detection, surface variation, LiDAR, point cloud, SLAM}
+  title = {{PSV-LCD}: Point cloud Surface Variation based Loop Closure Detection},
+  author = {Issouf Ouattara and Arto Visala},
+  journal = {IFAC-PapersOnLine},
+  note = {8th IFAC Conference on Sensing, Control and Automation Technologies for Agriculture AGRICONTROL 2025},
+  volume = {59},
+  number = {23},
+  pages = {156--161},
+  year = {2025},
+  doi = {10.1016/j.ifacol.2025.11.779},
+  keywords = {loop closure detection, surface variation, LiDAR, point cloud, SLAM}
 }
 ```
 
