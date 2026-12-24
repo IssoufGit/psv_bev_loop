@@ -1,4 +1,22 @@
-# psv_bev_loop
+<div align="center">
+
+# PSV-LCD
+
+**Point cloud Surface Variation based Loop Closure Detection**
+
+Issouf Ouattara · Arto Visala
+
+IFAC-PapersOnLine 59(23), AGRICONTROL 2025
+
+[**Paper**](https://doi.org/10.1016/j.ifacol.2025.11.779) •
+[**Installation**](#installation) •
+[**Quick start**](#quick-start) •
+[**Python**](#python) •
+[**Citation**](#citation)
+
+[![CI](https://github.com/IssoufGit/psv_bev_loop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IssoufGit/psv_bev_loop/actions/workflows/ci.yml)
+
+</div>
 
 This is the repository for our loop closure detection approach (PSV-LCD), which uses the
 surface variation of the point cloud to build bird's-eye-view (BEV) images.
