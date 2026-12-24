@@ -40,7 +40,8 @@ command-line tools that extract features, train a vocabulary, evaluate on a data
 the results. The Python package `psv_bev_loop` gives access to both from Python.
 
 ## Quick start
-After installing the dependencies (next section):
+Riverside02 is a sequence of the [MulRan dataset](https://sites.google.com/view/mulran-pr); the
+commands below take it as a ROS 2 bag. After installing the dependencies (next section):
 ```
 uv sync
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
@@ -103,6 +104,21 @@ target_link_libraries(my_slam PRIVATE psv_bev_loop::psv_bev_loop)
 ```
 Added this way, it builds only the DBoW3 library: the tools and checks are off unless you set
 `PSV_BUILD_TOOLS=ON` or `PSV_BUILD_TESTS=ON`.
+
+## Repository structure
+```
+psv_bev_loop/
+├── include/      # psv_bev_loop.hpp: the method, in one header
+├── tools/        # command-line tools and the library they use (tools/common)
+├── python/       # Python package (nanobind) and its tests
+├── scripts/      # MulRan bag conversion, plotting, docstring generation
+├── config/       # psv_config.yaml: all parameters of the tools
+├── vocab/        # shipped DBoW3 vocabulary and its training record
+├── examples/     # quick-start script, Python examples, notebook, sample run
+├── docs/         # file formats, evaluation, Python API, paper reproduction
+├── tests/        # C++ checks (ctest)
+└── thirdparty/   # DBoW3 and srrg_hbst
+```
 
 ## Command-line tools
 The tools are built with CMake (`cmake -S . -B build && cmake --build build`). All parameters
