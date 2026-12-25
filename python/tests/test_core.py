@@ -72,7 +72,7 @@ def test_database_needs_a_vocabulary(pair):
         lcd.query_loop(q.descriptors, 0)
     db = psv.PsvBevLoop()
     db.load_vocab(REPO / "vocab" / "sv_vocab.dbow")
-    db.add_frame_to_database(q.descriptors)
+    db.add_submap([], q.keypoints, q.descriptors)
     assert len(db) == 1
 
 

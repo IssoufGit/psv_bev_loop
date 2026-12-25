@@ -45,45 +45,6 @@ std::string alreadyThere(const fs::path& out) {
     return quoted(out) + " already contains results; use --overwrite (overwrite=True in Python) to replace them";
 }
 
-// If <vocab>.yaml exists (written by psv_train_vocab), warn when its BEV parameters differ
-// from those of the features: the visual words would then describe different images.
-void checkVocabularyParams(const fs::path& vocab, const Params& features_params, const Log& log) {
-    fs::path info = vocab;
-    info.replace_extension(".yaml");
-    if (!fs::exists(info))
-        return;
-    try {
-        cv::FileStorage fs(info.string(), cv::FileStorage::READ);
-        const cv::FileNode bev = fs["feature_params"]["bev"];
-        if (bev.empty() || !bev.isMap())
-            return;
-        const auto& b = features_params.bev;
-        std::ostringstream diff;
-        auto cmp = [&](const char* key, double expected) {
-            const cv::FileNode n = bev[key];
-            // whole numbers (e.g. max_range: 100, orb_features: 500) are read as integers
-            if (!n.empty() && (n.isReal() || n.isInt()) && std::abs(static_cast<double>(n) - expected) > 1e-6)
-                diff << " " << key << " " << static_cast<double>(n) << " vs " << expected << ";";
-        };
-        cmp("grid_step", b.grid_step);
-        cmp("max_range", b.max_range);
-        cmp("layer_coarse_step", b.layer_coarse_step);
-        cmp("orb_features", b.orb_features);
-        const cv::FileNode h = bev["layer_heights"];
-        if (h.isSeq() && h.size() == kNumLayers)
-            for (int i = 0; i < kNumLayers; ++i)
-                if (std::abs(static_cast<double>(h[i]) - b.layer_heights[i]) > 1e-6)
-                    diff << " layer_heights[" << i << "] " << static_cast<double>(h[i]) << " vs "
-                         << b.layer_heights[i] << ";";
-        if (!diff.str().empty())
-            log.warn("the vocabulary was trained with different BEV parameters than the features "
-                     "(vocabulary vs features):" +
-                     diff.str());
-    } catch (const cv::Exception&) {
-        // a description we cannot parse is not an error
-    }
-}
-
 } // namespace
 
 // -----------------------------------------------------------------------------------------------
@@ -288,7 +249,7 @@ EvalSummary evaluateSequence(const EvalOptions& options, const Log& log) {
     if (backend == Backend::DBoW) {
         if (!fs::exists(vocab))
             throw std::runtime_error("vocabulary not found: " + vocab.string());
-        checkVocabularyParams(vocab, params, log);
+        // A vocabulary trained with other BEV settings: the header warns when it loads it.
     }
 
     const fs::path out = options.out;

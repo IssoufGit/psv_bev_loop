@@ -46,7 +46,8 @@ public:
     std::vector<int> queryDatabase(const KeyframeFeatures& features, int max_id);
 
     // --- HBST candidate search ------------------------------------------------------------
-    /// Matches against all keyframes added before, then adds this one with identifier `id`.
+    /// Matches against all keyframes added before, then adds this one with identifier `id`, which
+    /// must be the number of keyframes added before.
     /// Returns up to 20 candidate ids (ids within 5 of `id` are excluded by the header).
     /// (PSV_BEV_LOOP::loop_closing_hbst)
     std::vector<int> hbstMatchAndAdd(int id, const KeyframeFeatures& features);
