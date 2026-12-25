@@ -39,13 +39,16 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -335,6 +338,24 @@ private:
     /// Add the stored submaps to a new, empty DBoW database; the caller holds mtx_.
     void addSubmapsToDatabase();
 
+    /// BEV settings a vocabulary was trained with, from the .yaml written by psv_train_vocab.
+    struct VocabularyRecord {
+        std::string file;                              ///< The .yaml file
+        std::optional<double> grid_step;               ///< See Config::grid_step
+        std::optional<double> max_range;               ///< See Config::max_range
+        std::optional<double> layer_coarse_step;       ///< See Config::layer_coarse_step
+        std::optional<double> orb_features;            ///< See Config::num_orb_features
+        std::optional<std::array<double, NUM_LAYERS>> layer_heights; ///< See Config::hRef
+    };
+
+    /// Read the record of vocabulary `voc_file` into vocab_record_, if it has one.
+    void readVocabularyRecord(const std::string& voc_file);
+
+    /// Print a warning for each setting that differs from vocab_record_.
+    void warnVocabularyMismatch() const;
+
+    std::optional<VocabularyRecord> vocab_record_; ///< Record of the loaded vocabulary, if any
+
     std::unique_ptr<DBoW3::Vocabulary> vocab_ = nullptr; ///< Loaded or trained vocabulary
     std::unique_ptr<DBoW3::Database> dataBase_ = nullptr; ///< Keyframes searched by queryLoop
     cv::Ptr<cv::DescriptorExtractor> orb_extractor_;      ///< ORB detector of the BEV images
@@ -435,6 +456,7 @@ inline Config PSV_BEV_LOOP::getConfig() const {
 //----------------------------------------------------
 /**
  *   @brief Set the configuration parameters for the loop closure detection.
+ *   With a vocabulary loaded, a warning is printed for each BEV setting that differs from its record.
  *   @param config The new settings; the ORB detector takes its num_orb_features.
  */
 inline void PSV_BEV_LOOP::setConfig(Config config) {
@@ -442,6 +464,7 @@ inline void PSV_BEV_LOOP::setConfig(Config config) {
     // The extractor is built in the constructor: apply a changed keypoint budget to it.
     if (auto orb = orb_extractor_.dynamicCast<cv::ORB>())
         orb->setMaxFeatures(config_.num_orb_features);
+    warnVocabularyMismatch();
 }
 
 //----------------------------------------------------
@@ -543,7 +566,9 @@ inline void PSV_BEV_LOOP::trainVocab() {
 /**
  * @brief Load DBOW3 vocabulary from file
  *
- * A new database is created, holding the submaps already stored (addSubmap).
+ * A new database is created, holding the submaps already stored (addSubmap). If the vocabulary has
+ * a record (`<name>.yaml` next to `<name>.dbow`, written by psv_train_vocab), a warning is printed
+ * for each BEV setting that differs from the one it was trained with.
  * @param voc_file       full vocabulary file path.
  */
 inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
@@ -555,6 +580,8 @@ inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
     vocab_->load(voc_file);
 
     addSubmapsToDatabase();
+    readVocabularyRecord(voc_file);
+    warnVocabularyMismatch();
 
     const std::chrono::steady_clock::time_point end_time = std::chrono::steady_clock::now();
     const std::chrono::duration<double> time_used =
@@ -712,6 +739,99 @@ inline void PSV_BEV_LOOP::addSubmapsToDatabase() {
         cv::Mat desc;
         combineDescriptors(submap.descriptors, desc);
         dataBase_->add(desc);
+    }
+}
+
+//----------------------------------------------------
+/**
+ * @brief Read the BEV settings recorded for a vocabulary: `feature_params.bev` of the `.yaml` file
+ * with the same name (psv_train_vocab writes it). vocab_record_ stays empty without such a file,
+ * and keys that are missing or not numbers are skipped.
+ * @param voc_file Path of the vocabulary file.
+ */
+inline void PSV_BEV_LOOP::readVocabularyRecord(const std::string& voc_file) {
+    vocab_record_.reset();
+    const size_t slash = voc_file.find_last_of("/\\");
+    const size_t dot = voc_file.find_last_of('.');
+    const bool has_extension = dot != std::string::npos && (slash == std::string::npos || dot > slash);
+    const std::string file = (has_extension ? voc_file.substr(0, dot) : voc_file) + ".yaml";
+    if (!std::ifstream(file))
+        return;
+    try {
+        cv::FileStorage fs(file, cv::FileStorage::READ);
+        const cv::FileNode bev = fs["feature_params"]["bev"];
+        if (bev.empty() || !bev.isMap())
+            return;
+        auto number = [](const cv::FileNode& n) -> std::optional<double> {
+            // whole numbers (e.g. max_range: 100) are read as integers
+            if (!n.empty() && (n.isReal() || n.isInt()))
+                return static_cast<double>(n);
+            return std::nullopt;
+        };
+        VocabularyRecord record;
+        record.file = file;
+        record.grid_step = number(bev["grid_step"]);
+        record.max_range = number(bev["max_range"]);
+        record.layer_coarse_step = number(bev["layer_coarse_step"]);
+        record.orb_features = number(bev["orb_features"]);
+        const cv::FileNode heights = bev["layer_heights"];
+        if (heights.isSeq() && heights.size() == NUM_LAYERS) {
+            std::array<double, NUM_LAYERS> h{};
+            bool ok = true;
+            for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+                const auto v = number(heights[layer]);
+                ok = ok && v.has_value();
+                h[layer] = v.value_or(0.0);
+            }
+            if (ok)
+                record.layer_heights = h;
+        }
+        vocab_record_ = record;
+    } catch (const cv::Exception&) {
+        // a record we cannot parse is not an error
+    }
+}
+
+//----------------------------------------------------
+/**
+ * @brief Print a warning on std::cerr for each BEV setting of config_ that differs from the one
+ * the loaded vocabulary was trained with: its visual words then describe different images.
+ */
+inline void PSV_BEV_LOOP::warnVocabularyMismatch() const {
+    if (!vocab_record_)
+        return;
+    const VocabularyRecord& r = *vocab_record_;
+    auto warn = [&](const std::string& name, const std::string& trained, const std::string& used) {
+        std::cerr << "warning: the vocabulary was trained with " << name << " " << trained
+                  << ", the settings have " << used << " (" << r.file << ")" << std::endl;
+    };
+    auto text = [](double v) {
+        std::ostringstream s;
+        s << v;
+        return s.str();
+    };
+    auto check = [&](const char* name, const std::optional<double>& trained, double used) {
+        if (trained && std::abs(*trained - used) > 1e-6)
+            warn(name, text(*trained), text(used));
+    };
+    check("grid_step", r.grid_step, config_.grid_step);
+    check("max_range", r.max_range, config_.max_range);
+    check("layer_coarse_step", r.layer_coarse_step, config_.layer_coarse_step);
+    check("orb_features", r.orb_features, config_.num_orb_features);
+    if (r.layer_heights) {
+        bool same = true;
+        for (int layer = 0; layer < NUM_LAYERS; ++layer)
+            same = same && std::abs((*r.layer_heights)[layer] - config_.hRef[layer]) <= 1e-6;
+        if (!same) {
+            auto list = [&](auto&& at) {
+                std::string s = "[";
+                for (int layer = 0; layer < NUM_LAYERS; ++layer)
+                    s += (layer ? ", " : "") + text(at(layer));
+                return s + "]";
+            };
+            warn("layer_heights", list([&](int l) { return (*r.layer_heights)[l]; }),
+                 list([&](int l) { return static_cast<double>(config_.hRef[l]); }));
+        }
     }
 }
 
