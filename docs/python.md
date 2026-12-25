@@ -169,14 +169,17 @@ gives the values the pipeline uses.
 | `compute_orb(bev)` → (keypoints, descriptors) | `computeOrbFromSurfaceVariation` |
 | `compute_features(cloud)` → `KeyframeFeatures` | the three above, for all layers |
 | `load_vocab`, `add_frame_to_training`, `train_vocab` | `loadVocab`, `addFrameToTrainingVecBow`, `trainVocab` |
-| `add_frame_to_database`, `query_loop`, `get_local_map_frame_indices`, `empty`, `len()`, `clear_data` | database |
-| `loop_closing_hbst`, `loop_closing_hbst_v1` | HBST |
+| `add_submap(frame_indices, kp, desc)` → id, `get_submap(id)` → `LoopSubmap`, `update_submap(id, kp, desc)` | `addSubmap`, `getSubmap`, `updateSubmap` |
+| `query_loop(desc, max_id)` → ids, `empty`, `len()` (stored submaps), `clear_data` | DBoW database |
+| `loop_closing_hbst(submap_id)` → ids, `loop_closing_hbst_v1` | HBST |
 | `match_orb_descriptors(d1, d2)` → (M, 3): query index, train index, distance | `matchOrbDescriptors` |
 | `ransac_kabsch_umeyama_world(matches, kp1, kp2)` → (pose, inlier indices) | `ransacKabschUmeyamaWorld` |
 | `compute_rigid_transformation`, `compute_rigid_transformation_3d` | `computeRigidTransformation(3D)` |
 | `geometric_verification(qd, ld, qk, lk)` → (pose, summed inliers) or None | `geometricVerification` |
+| `geometric_verification(qk, qd, submap_id)`: the same, against a stored submap | `geometricVerification` |
 | `geometric_verification_and_draw(..., q_bev, l_bev)` → (result, images) | `geometricVerificationAndDraw` |
 | `compute_ransac_iterations(ratio, probability, sample_size)` | `computeRansacIterations` |
 
-In C++, using the database before a vocabulary is loaded or trained dereferences a null
-pointer. The Python class raises `RuntimeError` instead.
+The class stores the submaps it searches: `add_submap` returns the id that `query_loop`,
+`loop_closing_hbst` and the verification by id use. Without a vocabulary, `query_loop` raises
+`RuntimeError`.

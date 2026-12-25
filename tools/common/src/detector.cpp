@@ -46,7 +46,7 @@ void Detector::loadVocabulary(const std::string& path) {
 void Detector::addToDatabase(const KeyframeFeatures& features) {
     if (!impl_->vocabulary_loaded)
         throw std::logic_error("Detector::addToDatabase: load a vocabulary first");
-    impl_->lcd.addFrameToDatabase(features.descriptors);
+    impl_->lcd.addSubmap({}, features.keypoints, features.descriptors);
 }
 
 std::vector<int> Detector::queryDatabase(const KeyframeFeatures& features, int max_id) {
@@ -58,9 +58,13 @@ std::vector<int> Detector::queryDatabase(const KeyframeFeatures& features, int m
 }
 
 std::vector<int> Detector::hbstMatchAndAdd(int id, const KeyframeFeatures& features) {
-    std::array<cv::Mat, NUM_LAYERS> descriptors = features.descriptors; // the header takes a non-const ref
+    const int stored = impl_->lcd.addSubmap({}, features.keypoints, features.descriptors);
+    if (stored != id)
+        throw std::logic_error("Detector::hbstMatchAndAdd: keyframe " + std::to_string(id) +
+                               " added as the header's submap " + std::to_string(stored) +
+                               "; add the keyframes in order, from 0");
     std::vector<int> ids;
-    impl_->lcd.loop_closing_hbst(id, features.keypoints, descriptors, ids);
+    impl_->lcd.loop_closing_hbst(id, ids);
     return ids;
 }
 
@@ -94,10 +98,7 @@ std::optional<Verification> Detector::verifyAndDraw(const KeyframeFeatures& quer
 }
 
 void Detector::clear() {
-    if (impl_->vocabulary_loaded)
-        impl_->lcd.clearData(); // rebuilds the database from the loaded vocabulary
-    else
-        impl_ = std::make_unique<Impl>(impl_->params); // clearData() needs a vocabulary
+    impl_->lcd.clearData(); // with a vocabulary, the database is rebuilt empty
 }
 
 } // namespace psv

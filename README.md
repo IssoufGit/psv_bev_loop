@@ -151,9 +151,10 @@ build/tools/psv_train_vocab --features work/KAIST03 work/Sejong01 --out vocab/my
 ```
 The tool also writes `vocab/my_vocab.yaml`, which records the training data, the number of words
 and the BEV parameters the vocabulary was trained with. Using the same BEV parameters to
-extract features (and in your SLAM system) is recommended; `psv_eval` prints a warning when
-they differ. The shipped vocabulary was trained with BEV settings other than the defaults (see
-`vocab/sv_vocab.yaml`), so this warning appears with the default settings;
+extract features (and in your SLAM system) is recommended; loading the vocabulary (`loadVocab`,
+so also `psv_eval`) prints a warning when they differ. The shipped vocabulary was trained with
+BEV settings other than the defaults (see `vocab/sv_vocab.yaml`), so this warning appears with
+the default settings;
 [examples/sample_run/](examples/sample_run/) shows the results of that combination.
 
 ### 3. Evaluate: `psv_eval` (and `psv_score`)

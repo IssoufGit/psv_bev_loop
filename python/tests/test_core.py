@@ -72,8 +72,24 @@ def test_database_needs_a_vocabulary(pair):
         lcd.query_loop(q.descriptors, 0)
     db = psv.PsvBevLoop()
     db.load_vocab(REPO / "vocab" / "sv_vocab.dbow")
-    db.add_frame_to_database(q.descriptors)
+    db.add_submap([], q.keypoints, q.descriptors)
     assert len(db) == 1
+
+
+def test_submap_store(pair):
+    lcd, q, l = pair
+    store = psv.PsvBevLoop(lcd.config)
+    assert store.add_submap([3, 4], l.keypoints, l.descriptors) == 0 and len(store) == 1
+    s = store.get_submap(0)
+    assert s.frame_indices == [3, 4] and np.array_equal(s.descriptors[1], l.descriptors[1])
+    pose, _ = store.geometric_verification(q.keypoints, q.descriptors, 0)
+    assert yaw_of(pose) == pytest.approx(YAW, abs=1.0)
+    store.update_submap(0, q.keypoints, q.descriptors)
+    assert np.array_equal(store.get_submap(0).descriptors[0], q.descriptors[0])
+    with pytest.raises(IndexError):
+        store.get_submap(1)
+    store.clear_data()
+    assert len(store) == 0
 
 
 def test_detector_agrees_with_the_class(pair):

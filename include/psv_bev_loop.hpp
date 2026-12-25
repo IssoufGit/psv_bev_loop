@@ -39,13 +39,16 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -145,17 +148,12 @@ struct Config {
     int ransac_iterations = 210;
 };
 
-/// A keyframe for the caller to keep: its BEV images, ORB features and position. The class does
-/// not use it.
-template <typename PointT>
-struct LoopLocalMapType {
-    unsigned int index;                                 ///< Unique identifier
-    std::array<cv::Mat, 3> surfVarMaps;                 ///< BEV image of each layer
-    std::array<std::vector<cv::KeyPoint>, 3> keypoints; ///< ORB keypoints of each layer
-    std::array<cv::Mat, 3> descriptors;                 ///< ORB descriptors of each layer
-    int num_inliers;                                    ///< Number of inliers, set by the caller
-    Eigen::Vector3d mean_position;                      ///< Mean position, set by the caller
-    pcl::PointCloud<PointT> firstLayerCloud;            ///< The points of layer 0
+/// A submap stored for loop closing (PSV_BEV_LOOP::addSubmap): the frames it was built from and the
+/// ORB features of its layers.
+struct LoopSubmap {
+    std::vector<size_t> frame_indices;                           ///< Frames merged into the submap
+    std::array<std::vector<cv::KeyPoint>, NUM_LAYERS> keypoints; ///< ORB keypoints of each layer
+    std::array<cv::Mat, NUM_LAYERS> descriptors;                 ///< ORB descriptors of each layer
 };
 
 /// A loop closure candidate found with the HBST tree.
@@ -181,7 +179,8 @@ struct LayerVerification {
  * Builds the layers of a point cloud (buildLayeredClouds), their BEV images
  * (computeSurfaceVariationSingleLayer) and ORB features (computeOrbFromSurfaceVariation); finds loop
  * candidates with a DBoW3 database (queryLoop) or an HBST tree (loop_closing_hbst); and verifies
- * them geometrically (geometricVerification). The database and the tree are protected by a mutex.
+ * them geometrically (geometricVerification). It stores the submaps it searches (addSubmap); the
+ * store, the database and the tree are protected by a mutex.
  */
 class PSV_BEV_LOOP {
 public:
@@ -205,15 +204,17 @@ public:
     /// Load an existing vocabulary from file
     void loadVocab(const std::string& voc_file);
 
-    /// Add a new local map to LCD database.
-    void addFrameToDatabase(const std::vector<size_t>& frame_indices,
-                            const std::array<cv::Mat, NUM_LAYERS>& descriptors);
+    /// Store a submap and add it to the DBoW database if a vocabulary is loaded; returns its id.
+    int addSubmap(const std::vector<size_t>& frame_indices,
+                  const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypoints,
+                  const std::array<cv::Mat, NUM_LAYERS>& descriptors);
 
-    /// Add single frame (You cannot use the above and this one in the same session.)
-    void addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors);
+    /// A copy of the stored submap `submap_id`.
+    LoopSubmap getSubmap(const int submap_id) const;
 
-    /// Get the indices of frames in a given local map that exist in the database.
-    std::vector<size_t> getLocalMapFrameIndices(const int localMap_id) const;
+    /// Replace the ORB features of the stored submap `submap_id`.
+    void updateSubmap(const int submap_id, const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypoints,
+                      const std::array<cv::Mat, NUM_LAYERS>& descriptors);
 
     /// Query loop closure candidates for the current local map with the given descriptors: the 20
     /// best DBoW3 matches among the database entries with an id up to max_id, best first.
@@ -230,9 +231,8 @@ public:
                              std::vector<cv::DMatch>& matches) const;
 
     //--- For HBST
-    /// Add keyframe `id` to the HBST tree and find its loop candidates (see the definition).
-    void loop_closing_hbst(const int id, const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
-                           std::array<cv::Mat, NUM_LAYERS>& descIn, std::vector<int>& closures_indices);
+    /// Add the stored submap `submap_id` to the HBST tree and find its loop candidates.
+    void loop_closing_hbst(const int submap_id, std::vector<int>& closures_indices);
 
     /// Add keyframe `id` to the HBST tree and return the 100 keyframes with the most matches, without RANSAC.
     std::vector<ClosureCandidate>
@@ -283,6 +283,11 @@ public:
                           const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
                           const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const;
 
+    /// The same verification, against the stored submap `submap_id`.
+    boost::optional<std::pair<Eigen::Affine2f, int>>
+    geometricVerification(const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
+                          const std::array<cv::Mat, NUM_LAYERS>& query_descriptors, const int submap_id) const;
+
     /// Compute maximum ransac iteration based on parameters
     inline int computeRansacIterations(const float inlierRatio, const float desiredProbability,
                                        const int sampleSize) const;
@@ -304,7 +309,7 @@ public:
     inline bool empty() const;
     inline Config getConfig() const;
     inline void setConfig(Config config);
-    inline size_t size() const; ///< Return the size of the database
+    inline size_t size() const; ///< Number of stored submaps
     inline void clearData();
 
 private:
@@ -314,16 +319,40 @@ private:
                                    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
                                    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& loop_keypoints) const;
 
+    /// The HBST search of loop_closing_hbst on the given features, added to the tree under `id`.
+    void hbstMatchAndAdd(const int id, const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
+                         const std::array<cv::Mat, NUM_LAYERS>& descIn, std::vector<int>& closures_indices);
+
+    /// The stored submap `submap_id`; the caller holds mtx_.
+    const LoopSubmap& submapAt(const int submap_id) const;
+
+    /// Add the stored submaps to a new, empty DBoW database; the caller holds mtx_.
+    void addSubmapsToDatabase();
+
+    /// BEV settings a vocabulary was trained with, from the .yaml written by psv_train_vocab.
+    struct VocabularyRecord {
+        std::string file;                              ///< The .yaml file
+        std::optional<double> grid_step;               ///< See Config::grid_step
+        std::optional<double> max_range;               ///< See Config::max_range
+        std::optional<double> layer_coarse_step;       ///< See Config::layer_coarse_step
+        std::optional<double> orb_features;            ///< See Config::num_orb_features
+        std::optional<std::array<double, NUM_LAYERS>> layer_heights; ///< See Config::hRef
+    };
+
+    /// Read the record of vocabulary `voc_file` into vocab_record_, if it has one.
+    void readVocabularyRecord(const std::string& voc_file);
+
+    /// Print a warning for each setting that differs from vocab_record_.
+    void warnVocabularyMismatch() const;
+
+    std::optional<VocabularyRecord> vocab_record_; ///< Record of the loaded vocabulary, if any
+
     std::unique_ptr<DBoW3::Vocabulary> vocab_ = nullptr; ///< Loaded or trained vocabulary
     std::unique_ptr<DBoW3::Database> dataBase_ = nullptr; ///< Keyframes searched by queryLoop
     cv::Ptr<cv::DescriptorExtractor> orb_extractor_;      ///< ORB detector of the BEV images
 
     /// BoW descriptors used to train a new vocabulary
     std::vector<cv::Mat> trainingVecBow_;
-
-    /// This will contain the descriptors of the local maps used to train the vocabulary
-    /// They will be added to the database when the vocabulary is trained
-    std::vector<std::array<cv::Mat, NUM_LAYERS>> rawDescriptorsUsedInTraining_;
 
     Config config_;                ///< Current settings
     int countAddedTrainingFrames_; ///< Keyframes added with addFrameToTrainingVecBow
@@ -333,8 +362,7 @@ private:
     const DBoW3::WeightingType weight_ = DBoW3::TF_IDF; ///< Word weighting of a trained vocabulary
     const DBoW3::ScoringType scoring_ = DBoW3::L1_NORM;  ///< Score between two BoW vectors
 
-    /// We will save the indices of the frames that make up a local map
-    std::vector<std::vector<size_t>> localMapFrameIndices_;
+    std::vector<LoopSubmap> submaps_; ///< Submaps added with addSubmap; the index is the id
 
     /// HBST matches of the last keyframe added, for each earlier keyframe
     Tree::MatchVectorMap descriptor_matches_;
@@ -389,15 +417,12 @@ inline PSV_BEV_LOOP::PSV_BEV_LOOP(const Config& configIn)
 
 //----------------------------------------------------
 /**
- *   @brief Check if the database is empty.
- *   @return true if there is no database yet or it has no entry.
+ *   @brief Check if no submap is stored.
+ *   @return true if addSubmap was not called since the start or the last clearData.
  */
 inline bool PSV_BEV_LOOP::empty() const {
     std::lock_guard<std::mutex> lock(mtx_);
-    if (!dataBase_ || dataBase_->size() == 0)
-        return true;
-
-    return false;
+    return submaps_.empty();
 }
 
 //----------------------------------------------------
@@ -412,6 +437,7 @@ inline Config PSV_BEV_LOOP::getConfig() const {
 //----------------------------------------------------
 /**
  *   @brief Set the configuration parameters for the loop closure detection.
+ *   With a vocabulary loaded, a warning is printed for each BEV setting that differs from its record.
  *   @param config The new settings; the ORB detector takes its num_orb_features.
  */
 inline void PSV_BEV_LOOP::setConfig(Config config) {
@@ -419,16 +445,17 @@ inline void PSV_BEV_LOOP::setConfig(Config config) {
     // The extractor is built in the constructor: apply a changed keypoint budget to it.
     if (auto orb = orb_extractor_.dynamicCast<cv::ORB>())
         orb->setMaxFeatures(config_.num_orb_features);
+    warnVocabularyMismatch();
 }
 
 //----------------------------------------------------
 /**
- *   @brief Get the number of frames stored in the loop closure database.
- *   @return The number of entries of the database, which must exist (loadVocab or trainVocab).
+ *   @brief Get the number of stored submaps.
+ *   @return The number of submaps added with addSubmap; the next one gets this id.
  */
 inline size_t PSV_BEV_LOOP::size() const {
     std::lock_guard<std::mutex> lock(mtx_);
-    return dataBase_->size();
+    return submaps_.size();
 }
 
 //----------------------------------------------------
@@ -439,16 +466,12 @@ inline size_t PSV_BEV_LOOP::size() const {
 inline void PSV_BEV_LOOP::clearData() {
     std::lock_guard<std::mutex> lock(mtx_);
     dataBase_.reset();
-    dataBase_ = std::make_unique<DBoW3::Database>(*vocab_, true, 0); // true = use direct index
+    if (vocab_)
+        dataBase_ = std::make_unique<DBoW3::Database>(*vocab_, true, 0); // true = use direct index
 
-    localMapFrameIndices_.clear();
-    localMapFrameIndices_ = std::vector<std::vector<size_t>>();
-
+    submaps_.clear();
     trainingVecBow_.clear();
     trainingVecBow_ = std::vector<cv::Mat>();
-
-    rawDescriptorsUsedInTraining_.clear();
-    rawDescriptorsUsedInTraining_ = std::vector<std::array<cv::Mat, NUM_LAYERS>>();
 
     // Clear HBST
     descriptor_matches_.clear();
@@ -482,7 +505,6 @@ inline void PSV_BEV_LOOP::addFrameToTrainingVecBow(const std::array<cv::Mat, NUM
     for (int layer = 0; layer < NUM_LAYERS; layer++) {
         trainingVecBow_.push_back(descriptors[layer]);
     }
-    rawDescriptorsUsedInTraining_.push_back(descriptors);
     countAddedTrainingFrames_ += 1;
 }
 
@@ -500,16 +522,9 @@ inline void PSV_BEV_LOOP::trainVocab() {
     vocab_ = std::make_unique<DBoW3::Vocabulary>(k_, L_, weight_, scoring_);
     vocab_->create(trainingVecBow_);
 
-    // Populate the database with the frames used for training
-    // dataBase_ = new DBoW3::Database(*vocab_, false, 0); // false = do not use direct index
-    dataBase_ = std::make_unique<DBoW3::Database>(*vocab_, true, 0); // true = use direct index
-    for (size_t i = 0; i < rawDescriptorsUsedInTraining_.size(); i++) {
-        cv::Mat desc;
-        combineDescriptors(rawDescriptorsUsedInTraining_[i], desc);
-        dataBase_->add(desc);
-
-        // TODO: handle localMapFrameIndices_
-    }
+    // The database holds the submaps stored so far (addSubmap); a trained vocabulary has no record.
+    addSubmapsToDatabase();
+    vocab_record_.reset();
 
     std::cout << "Vocabulary information: " << std::endl << *vocab_ << std::endl << std::endl;
 }
@@ -517,6 +532,10 @@ inline void PSV_BEV_LOOP::trainVocab() {
 //----------------------------------------------------
 /**
  * @brief Load DBOW3 vocabulary from file
+ *
+ * A new database is created, holding the submaps already stored (addSubmap). If the vocabulary has
+ * a record (`<name>.yaml` next to `<name>.dbow`, written by psv_train_vocab), a warning is printed
+ * for each BEV setting that differs from the one it was trained with.
  * @param voc_file       full vocabulary file path.
  */
 inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
@@ -527,9 +546,9 @@ inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
     vocab_ = std::make_unique<DBoW3::Vocabulary>(k_, L_, weight_, scoring_);
     vocab_->load(voc_file);
 
-    // Initialize the database
-    // dataBase_ = new DBoW3::Database(*vocab_, false, 0); // false = do not use direct index
-    dataBase_ = std::make_unique<DBoW3::Database>(*vocab_, true, 0); // true = use direct index
+    addSubmapsToDatabase();
+    readVocabularyRecord(voc_file);
+    warnVocabularyMismatch();
 
     const std::chrono::steady_clock::time_point end_time = std::chrono::steady_clock::now();
     const std::chrono::duration<double> time_used =
@@ -541,51 +560,197 @@ inline void PSV_BEV_LOOP::loadVocab(const std::string& voc_file) {
 
 //----------------------------------------------------
 /**
- * @brief Add a local map to database. Add also the indices of the individual scans which were used to create
- * the local map.
- * @param descriptors the descriptors of the ORB features extracted from the local map
- * @param frame_indices the indices of the individual scans which were used to create the local map
+ * @brief Store a submap and, if a vocabulary is loaded, add it to the DBoW database.
+ *
+ * The features are copied. Submaps stored before a vocabulary is loaded or trained are added to
+ * the database when it is created, so the id of a submap is also its id in the database.
+ *
+ * @param frame_indices Indices of the frames (scans or keyframes) merged into the submap; may be empty.
+ * @param keypoints     ORB keypoints of each layer.
+ * @param descriptors   ORB descriptors of each layer, one row per keypoint.
+ * @return The id of the submap: 0, 1, 2, ... in the order added.
  */
-inline void PSV_BEV_LOOP::addFrameToDatabase(const std::vector<size_t>& frame_indices,
-                                      const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
-    std::lock_guard<std::mutex> lock(mtx_);
-    if (!dataBase_) {
-        throw std::runtime_error(
-            "Not adding data; the database is not initialized! Make sure the vocabulary is trained.");
+inline int PSV_BEV_LOOP::addSubmap(const std::vector<size_t>& frame_indices,
+                                   const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypoints,
+                                   const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+    LoopSubmap submap;
+    submap.frame_indices = frame_indices;
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        if (static_cast<int>(keypoints[layer].size()) != descriptors[layer].rows)
+            throw std::invalid_argument("addSubmap: layer " + std::to_string(layer) + " has " +
+                                        std::to_string(keypoints[layer].size()) + " keypoints and " +
+                                        std::to_string(descriptors[layer].rows) + " descriptors");
+        submap.keypoints[layer] = keypoints[layer];
+        submap.descriptors[layer] = descriptors[layer].clone();
     }
-    cv::Mat desc;
-    combineDescriptors(descriptors, desc);
 
-    dataBase_->add(desc);
-    localMapFrameIndices_.push_back(frame_indices);
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (dataBase_) {
+        cv::Mat desc;
+        combineDescriptors(submap.descriptors, desc);
+        dataBase_->add(desc);
+    }
+    submaps_.push_back(std::move(submap));
+    return static_cast<int>(submaps_.size()) - 1;
 }
 
 //----------------------------------------------------
 /**
- * @brief Add a local map to database
- * @param descriptors the descriptors of the ORB features extracted from the local map
+ * @brief A copy of a stored submap.
+ * @param submap_id Id returned by addSubmap.
+ * @return The submap; std::out_of_range if there is no such id.
  */
-inline void PSV_BEV_LOOP::addFrameToDatabase(const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+inline LoopSubmap PSV_BEV_LOOP::getSubmap(const int submap_id) const {
     std::lock_guard<std::mutex> lock(mtx_);
-    if (!dataBase_) {
-        throw std::runtime_error(
-            "Not adding data; the database is not initialized! Make sure the vocabulary is trained.");
-    }
-    cv::Mat desc;
-    combineDescriptors(descriptors, desc);
-    dataBase_->add(desc);
+    return submapAt(submap_id);
 }
 
 //----------------------------------------------------
 /**
- * @brief Get the indices of the individual scans which were used to create a given local map. This was saved
- * when adding the local map to the database
- * @param localMap_id the id of the local map in the database
- * @return The indices of its scans.
+ * @brief Replace the ORB features of a stored submap, for example after rebuilding it from
+ * corrected poses. Its frame indices stay, and its DBoW entry keeps the features it was added with
+ * (a DBoW3 database cannot replace an entry): the new features are used by the verification only.
+ *
+ * @param submap_id   Id returned by addSubmap.
+ * @param keypoints   ORB keypoints of each layer.
+ * @param descriptors ORB descriptors of each layer, one row per keypoint.
  */
-inline std::vector<size_t> PSV_BEV_LOOP::getLocalMapFrameIndices(const int localMap_id) const {
+inline void PSV_BEV_LOOP::updateSubmap(const int submap_id,
+                                       const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypoints,
+                                       const std::array<cv::Mat, NUM_LAYERS>& descriptors) {
+    std::array<cv::Mat, NUM_LAYERS> copies;
+    for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+        if (static_cast<int>(keypoints[layer].size()) != descriptors[layer].rows)
+            throw std::invalid_argument("updateSubmap: layer " + std::to_string(layer) + " has " +
+                                        std::to_string(keypoints[layer].size()) + " keypoints and " +
+                                        std::to_string(descriptors[layer].rows) + " descriptors");
+        copies[layer] = descriptors[layer].clone();
+    }
     std::lock_guard<std::mutex> lock(mtx_);
-    return localMapFrameIndices_.at(localMap_id);
+    submapAt(submap_id); // throws if there is no such id
+    LoopSubmap& submap = submaps_[static_cast<size_t>(submap_id)];
+    submap.keypoints = keypoints;
+    submap.descriptors = copies;
+}
+
+//----------------------------------------------------
+/**
+ * @brief The stored submap `submap_id`. The caller holds mtx_.
+ * @param submap_id Id returned by addSubmap.
+ * @return A reference into the store; std::out_of_range if there is no such id.
+ */
+inline const LoopSubmap& PSV_BEV_LOOP::submapAt(const int submap_id) const {
+    if (submap_id < 0 || submap_id >= static_cast<int>(submaps_.size()))
+        throw std::out_of_range("no submap with id " + std::to_string(submap_id) + " (" +
+                                std::to_string(submaps_.size()) + " stored)");
+    return submaps_[static_cast<size_t>(submap_id)];
+}
+
+//----------------------------------------------------
+/**
+ * @brief Create an empty DBoW database from the vocabulary and add the stored submaps to it, in
+ * order, so that their ids match. The caller holds mtx_.
+ */
+inline void PSV_BEV_LOOP::addSubmapsToDatabase() {
+    dataBase_ = std::make_unique<DBoW3::Database>(*vocab_, true, 0); // true = use direct index
+    for (const LoopSubmap& submap : submaps_) {
+        cv::Mat desc;
+        combineDescriptors(submap.descriptors, desc);
+        dataBase_->add(desc);
+    }
+}
+
+//----------------------------------------------------
+/**
+ * @brief Read the BEV settings recorded for a vocabulary: `feature_params.bev` of the `.yaml` file
+ * with the same name (psv_train_vocab writes it). vocab_record_ stays empty without such a file,
+ * and keys that are missing or not numbers are skipped.
+ * @param voc_file Path of the vocabulary file.
+ */
+inline void PSV_BEV_LOOP::readVocabularyRecord(const std::string& voc_file) {
+    vocab_record_.reset();
+    const size_t slash = voc_file.find_last_of("/\\");
+    const size_t dot = voc_file.find_last_of('.');
+    const bool has_extension = dot != std::string::npos && (slash == std::string::npos || dot > slash);
+    const std::string file = (has_extension ? voc_file.substr(0, dot) : voc_file) + ".yaml";
+    if (!std::ifstream(file))
+        return;
+    try {
+        cv::FileStorage fs(file, cv::FileStorage::READ);
+        const cv::FileNode bev = fs["feature_params"]["bev"];
+        if (bev.empty() || !bev.isMap())
+            return;
+        auto number = [](const cv::FileNode& n) -> std::optional<double> {
+            // whole numbers (e.g. max_range: 100) are read as integers
+            if (!n.empty() && (n.isReal() || n.isInt()))
+                return static_cast<double>(n);
+            return std::nullopt;
+        };
+        VocabularyRecord record;
+        record.file = file;
+        record.grid_step = number(bev["grid_step"]);
+        record.max_range = number(bev["max_range"]);
+        record.layer_coarse_step = number(bev["layer_coarse_step"]);
+        record.orb_features = number(bev["orb_features"]);
+        const cv::FileNode heights = bev["layer_heights"];
+        if (heights.isSeq() && heights.size() == NUM_LAYERS) {
+            std::array<double, NUM_LAYERS> h{};
+            bool ok = true;
+            for (int layer = 0; layer < NUM_LAYERS; ++layer) {
+                const auto v = number(heights[layer]);
+                ok = ok && v.has_value();
+                h[layer] = v.value_or(0.0);
+            }
+            if (ok)
+                record.layer_heights = h;
+        }
+        vocab_record_ = record;
+    } catch (const cv::Exception&) {
+        // a record we cannot parse is not an error
+    }
+}
+
+//----------------------------------------------------
+/**
+ * @brief Print a warning on std::cerr for each BEV setting of config_ that differs from the one
+ * the loaded vocabulary was trained with: its visual words then describe different images.
+ */
+inline void PSV_BEV_LOOP::warnVocabularyMismatch() const {
+    if (!vocab_record_)
+        return;
+    const VocabularyRecord& r = *vocab_record_;
+    auto warn = [&](const std::string& name, const std::string& trained, const std::string& used) {
+        std::cerr << "warning: the vocabulary was trained with " << name << " " << trained
+                  << ", the settings have " << used << " (" << r.file << ")" << std::endl;
+    };
+    auto text = [](double v) {
+        std::ostringstream s;
+        s << v;
+        return s.str();
+    };
+    auto check = [&](const char* name, const std::optional<double>& trained, double used) {
+        if (trained && std::abs(*trained - used) > 1e-6)
+            warn(name, text(*trained), text(used));
+    };
+    check("grid_step", r.grid_step, config_.grid_step);
+    check("max_range", r.max_range, config_.max_range);
+    check("layer_coarse_step", r.layer_coarse_step, config_.layer_coarse_step);
+    check("orb_features", r.orb_features, config_.num_orb_features);
+    if (r.layer_heights) {
+        bool same = true;
+        for (int layer = 0; layer < NUM_LAYERS; ++layer)
+            same = same && std::abs((*r.layer_heights)[layer] - config_.hRef[layer]) <= 1e-6;
+        if (!same) {
+            auto list = [&](auto&& at) {
+                std::string s = "[";
+                for (int layer = 0; layer < NUM_LAYERS; ++layer)
+                    s += (layer ? ", " : "") + text(at(layer));
+                return s + "]";
+            };
+            warn("layer_heights", list([&](int l) { return (*r.layer_heights)[l]; }),
+                 list([&](int l) { return static_cast<double>(config_.hRef[l]); }));
+        }
+    }
 }
 
 //----------------------------------------------------
@@ -602,10 +767,13 @@ inline void PSV_BEV_LOOP::queryLoop(const std::array<cv::Mat, NUM_LAYERS>& descr
     cv::Mat desc;
     combineDescriptors(descriptors, desc);
 
-    mtx_.lock();
     DBoW3::QueryResults ret_indices;
-    dataBase_->query(desc, ret_indices, 20, max_id);
-    mtx_.unlock();
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (!dataBase_)
+            throw std::runtime_error("queryLoop: load or train a vocabulary first");
+        dataBase_->query(desc, ret_indices, 20, max_id);
+    }
 
     loop_indices.clear();
     loop_indices.reserve(ret_indices.size());
@@ -1197,6 +1365,26 @@ inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricV
 
 //----------------------------------------------------
 /**
+ * @brief Geometric verification against a stored submap (see the other overload).
+ *
+ * @param query_keypoints   ORB keypoints of each layer of the query.
+ * @param query_descriptors ORB descriptors of each layer of the query.
+ * @param submap_id         Id of the candidate, as returned by addSubmap.
+ * @return The same as the other overload; std::out_of_range if there is no such id.
+ */
+inline boost::optional<std::pair<Eigen::Affine2f, int>> PSV_BEV_LOOP::geometricVerification(
+    const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& query_keypoints,
+    const std::array<cv::Mat, NUM_LAYERS>& query_descriptors, const int submap_id) const {
+    LoopSubmap candidate;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        candidate = submapAt(submap_id); // a copy: the store may change during the verification
+    }
+    return verifyLayers(query_descriptors, candidate.descriptors, query_keypoints, candidate.keypoints).result;
+}
+
+//----------------------------------------------------
+/**
  * @brief geometricVerification, and the inlier matches of each layer drawn on the BEV images
  *
  * @param query_descriptors the descriptors of the query images (local map)
@@ -1474,28 +1662,17 @@ void PSV_BEV_LOOP::computeSurfaceVariationSingleLayer(const pcl::PointCloud<Poin
 
 //----------------------------------------------------
 /**
- * @brief Use the HBST method to find the loop candidates. The descriptors are still from our surface
- * variation BEV projections. After finding the loop candidates using the HBST method, we still need
- * to refine the loop candidates using our geometric verification approach.
+ * @brief The HBST search of loop_closing_hbst on the given features, added to the tree under `id`.
  *
- * The descriptors of the layers are added to the tree as keyframe `id`, except those within Hamming
- * distance 35 of another descriptor of the same keyframe. For each earlier keyframe more than 5 ids
- * older, with more than 2 HBST matches, RANSAC (ransacKabschUmeyamaWorld) is run on the matched
- * keypoints; the keyframe is a candidate if it has more than Config::ransacNumInliers inliers.
- *
- * IMPORTANT NOTICE: The use of HBST was inspired from the implementation done by the authors of the
- * article "Effectively Detecting Loop Closures using Point Cloud Density Maps." by Gupta et al. All
- * credits go to the authors.
- *
- * @param id               Id of the query keyframe.
+ * @param id               Id of the query submap.
  * @param keypointsIn      ORB keypoints of each layer.
  * @param descIn           ORB descriptors of each layer.
  * @param closures_indices Receives the ids of up to 20 candidates, most inliers first.
  */
-inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
-                                     const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
-                                     std::array<cv::Mat, NUM_LAYERS>& descIn,
-                                     std::vector<int>& closures_indices) {
+inline void PSV_BEV_LOOP::hbstMatchAndAdd(const int id,
+                                          const std::array<std::vector<cv::KeyPoint>, NUM_LAYERS>& keypointsIn,
+                                          const std::array<cv::Mat, NUM_LAYERS>& descIn,
+                                          std::vector<int>& closures_indices) {
     std::lock_guard<std::mutex> lock(mtx_);
 
     cv::Mat desc;
@@ -1587,6 +1764,35 @@ inline void PSV_BEV_LOOP::loop_closing_hbst(const int id,
     for (const auto& closure : top_k_closures) {
         closures_indices.push_back(closure.source_id);
     }
+}
+
+//----------------------------------------------------
+/**
+ * @brief Use the HBST method to find the loop candidates. The descriptors are still from our surface
+ * variation BEV projections. After finding the loop candidates using the HBST method, we still need
+ * to refine the loop candidates using our geometric verification approach.
+ *
+ * The descriptors of the layers of the stored submap `submap_id` are added to the tree, except those
+ * within Hamming distance 35 of another descriptor of the same submap. For each submap added to the
+ * tree before, more than 5 ids older and with more than 2 HBST matches, RANSAC
+ * (ransacKabschUmeyamaWorld) is run on the matched keypoints; the submap is a candidate if it has more
+ * than Config::ransacNumInliers inliers. Call it once per submap, in the order they were added.
+ *
+ * IMPORTANT NOTICE: The use of HBST was inspired from the implementation done by the authors of the
+ * article "Effectively Detecting Loop Closures using Point Cloud Density Maps." by Gupta et al. All
+ * credits go to the authors.
+ *
+ * @param submap_id        Id returned by addSubmap.
+ * @param closures_indices Receives the ids of up to 20 candidates, most inliers first.
+ */
+inline void PSV_BEV_LOOP::loop_closing_hbst(const int submap_id, std::vector<int>& closures_indices) {
+    LoopSubmap submap;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        submap = submapAt(submap_id);
+    }
+    closures_indices.clear();
+    hbstMatchAndAdd(submap_id, submap.keypoints, submap.descriptors, closures_indices);
 }
 
 //----------------------------------------------------

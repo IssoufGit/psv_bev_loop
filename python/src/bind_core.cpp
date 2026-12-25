@@ -140,6 +140,16 @@ void bindCore(nb::module_& m) {
         .def_ro("number_of_inliers", &ClosureCandidate::number_of_inliers,
                 PSVDOC_ClosureCandidate_number_of_inliers);
 
+    nb::class_<LoopSubmap>(m, "LoopSubmap",
+                           PSVDOC_LoopSubmap "\nkeypoints and descriptors are lists of 3 arrays, (K, 7) and (K, 32).")
+        .def_ro("frame_indices", &LoopSubmap::frame_indices, PSVDOC_LoopSubmap_frame_indices)
+        .def_prop_ro(
+            "keypoints", [](const LoopSubmap& s) { return layersToList(s.keypoints, keypointsToNumpy); },
+            PSVDOC_LoopSubmap_keypoints)
+        .def_prop_ro(
+            "descriptors", [](const LoopSubmap& s) { return layersToList(s.descriptors, descriptorsToNumpy); },
+            PSVDOC_LoopSubmap_descriptors);
+
     nb::class_<Loop>(m, "PsvBevLoop",
                      PSVDOC_PSV_BEV_LOOP
                      "\nClass PSV_BEV_LOOP of include/psv_bev_loop.hpp. Per-layer data are lists of\n"
@@ -237,28 +247,30 @@ void bindCore(nb::module_& m) {
                 l.has_vocabulary = true;
             },
             PSVDOC_PSV_BEV_LOOP_trainVocab)
+
+        // --- Stored submaps
         .def(
-            "add_frame_to_database",
-            [](Loop& l, const nb::sequence& descriptors) {
-                l.needVocabulary("add_frame_to_database");
+            "add_submap",
+            [](Loop& l, const std::vector<size_t>& frame_indices, const nb::sequence& keypoints,
+               const nb::sequence& descriptors) {
+                const auto k = toKeypoints(keypoints);
                 const auto d = toDescriptors(descriptors);
                 nb::gil_scoped_release release;
-                l.lcd.addFrameToDatabase(d);
+                return l.lcd.addSubmap(frame_indices, k, d);
             },
-            "descriptors"_a, PSVDOC_PSV_BEV_LOOP_addFrameToDatabase_2)
+            "frame_indices"_a, "keypoints"_a, "descriptors"_a, PSVDOC_PSV_BEV_LOOP_addSubmap)
         .def(
-            "add_frame_to_database",
-            [](Loop& l, const std::vector<size_t>& frame_indices, const nb::sequence& descriptors) {
-                l.needVocabulary("add_frame_to_database");
+            "get_submap", [](const Loop& l, int submap_id) { return l.lcd.getSubmap(submap_id); }, "submap_id"_a,
+            PSVDOC_PSV_BEV_LOOP_getSubmap)
+        .def(
+            "update_submap",
+            [](Loop& l, int submap_id, const nb::sequence& keypoints, const nb::sequence& descriptors) {
+                const auto k = toKeypoints(keypoints);
                 const auto d = toDescriptors(descriptors);
                 nb::gil_scoped_release release;
-                l.lcd.addFrameToDatabase(frame_indices, d);
+                l.lcd.updateSubmap(submap_id, k, d);
             },
-            "frame_indices"_a, "descriptors"_a, PSVDOC_PSV_BEV_LOOP_addFrameToDatabase_1)
-        .def(
-            "get_local_map_frame_indices",
-            [](const Loop& l, int id) { return l.lcd.getLocalMapFrameIndices(id); }, "local_map_id"_a,
-            PSVDOC_PSV_BEV_LOOP_getLocalMapFrameIndices)
+            "submap_id"_a, "keypoints"_a, "descriptors"_a, PSVDOC_PSV_BEV_LOOP_updateSubmap)
         .def(
             "query_loop",
             [](Loop& l, const nb::sequence& descriptors, int max_id) {
@@ -272,30 +284,19 @@ void bindCore(nb::module_& m) {
             "descriptors"_a, "max_id"_a,
             PSVDOC_PSV_BEV_LOOP_queryLoop "\nReturns up to 20 ids, among ids <= max_id, best first.")
         .def("empty", [](const Loop& l) { return l.lcd.empty(); }, PSVDOC_PSV_BEV_LOOP_empty)
-        .def("__len__", [](const Loop& l) { return l.has_vocabulary ? l.lcd.size() : size_t(0); },
-             PSVDOC_PSV_BEV_LOOP_size)
-        .def(
-            "clear_data",
-            [](Loop& l) {
-                l.needVocabulary("clear_data");
-                l.lcd.clearData();
-            },
-            PSVDOC_PSV_BEV_LOOP_clearData)
+        .def("__len__", [](const Loop& l) { return l.lcd.size(); }, PSVDOC_PSV_BEV_LOOP_size)
+        .def("clear_data", [](Loop& l) { l.lcd.clearData(); }, PSVDOC_PSV_BEV_LOOP_clearData)
 
         // --- HBST
         .def(
             "loop_closing_hbst",
-            [](Loop& l, int id, const nb::sequence& keypoints, const nb::sequence& descriptors) {
-                const auto k = toKeypoints(keypoints);
-                auto d = toDescriptors(descriptors);
+            [](Loop& l, int submap_id) {
                 std::vector<int> ids;
                 nb::gil_scoped_release release;
-                l.lcd.loop_closing_hbst(id, k, d, ids);
+                l.lcd.loop_closing_hbst(submap_id, ids);
                 return ids;
             },
-            "id"_a, "keypoints"_a, "descriptors"_a,
-            "Add keyframe `id` to the HBST tree and return the ids of up to 20 earlier keyframes whose\n"
-            "matches pass RANSAC, most inliers first.")
+            "submap_id"_a, PSVDOC_PSV_BEV_LOOP_loop_closing_hbst "\nReturns the candidate ids.")
         .def(
             "loop_closing_hbst_v1",
             [](Loop& l, int id, const nb::object& keypoints, const nb::object& descriptors) {
@@ -392,8 +393,21 @@ void bindCore(nb::module_& m) {
                 return resultToPython(r);
             },
             "query_descriptors"_a, "loop_descriptors"_a, "query_keypoints"_a, "loop_keypoints"_a,
-            PSVDOC_PSV_BEV_LOOP_geometricVerification
+            PSVDOC_PSV_BEV_LOOP_geometricVerification_1
             "\nReturns (3x3 pose, summed inliers), or None if rejected.")
+        .def(
+            "geometric_verification",
+            [](const Loop& l, const nb::sequence& qk, const nb::sequence& qd, int submap_id) {
+                const auto k = toKeypoints(qk);
+                const auto d = toDescriptors(qd);
+                boost::optional<std::pair<Eigen::Affine2f, int>> r;
+                {
+                    nb::gil_scoped_release release;
+                    r = l.lcd.geometricVerification(k, d, submap_id);
+                }
+                return resultToPython(r);
+            },
+            "query_keypoints"_a, "query_descriptors"_a, "submap_id"_a, PSVDOC_PSV_BEV_LOOP_geometricVerification_2)
         .def(
             "geometric_verification_and_draw",
             [](const Loop& l, const nb::sequence& qd, const nb::sequence& ld, const nb::sequence& qk,
