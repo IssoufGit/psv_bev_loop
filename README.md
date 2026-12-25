@@ -1,4 +1,22 @@
-# psv_bev_loop
+<div align="center">
+
+# PSV-LCD
+
+**Point cloud Surface Variation based Loop Closure Detection**
+
+Issouf Ouattara · Arto Visala
+
+IFAC-PapersOnLine 59(23), AGRICONTROL 2025
+
+[**Paper**](https://doi.org/10.1016/j.ifacol.2025.11.779) •
+[**Installation**](#installation) •
+[**Quick start**](#quick-start) •
+[**Python**](#python) •
+[**Citation**](#citation)
+
+[![CI](https://github.com/IssoufGit/psv_bev_loop/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IssoufGit/psv_bev_loop/actions/workflows/ci.yml)
+
+</div>
 
 This is the repository for our loop closure detection approach (PSV-LCD), which uses the
 surface variation of the point cloud to build bird's-eye-view (BEV) images.
@@ -22,7 +40,8 @@ command-line tools that extract features, train a vocabulary, evaluate on a data
 the results. The Python package `psv_bev_loop` gives access to both from Python.
 
 ## Quick start
-After installing the dependencies (next section):
+Riverside02 is a sequence of the [MulRan dataset](https://sites.google.com/view/mulran-pr); the
+commands below take it as a ROS 2 bag. After installing the dependencies (next section):
 ```
 uv sync
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
@@ -85,6 +104,21 @@ target_link_libraries(my_slam PRIVATE psv_bev_loop::psv_bev_loop)
 ```
 Added this way, it builds only the DBoW3 library: the tools and checks are off unless you set
 `PSV_BUILD_TOOLS=ON` or `PSV_BUILD_TESTS=ON`.
+
+## Repository structure
+```
+psv_bev_loop/
+├── include/      # psv_bev_loop.hpp: the method, in one header
+├── tools/        # command-line tools and the library they use (tools/common)
+├── python/       # Python package (nanobind) and its tests
+├── scripts/      # MulRan bag conversion, plotting, docstring generation
+├── config/       # psv_config.yaml: all parameters of the tools
+├── vocab/        # shipped DBoW3 vocabulary and its training record
+├── examples/     # quick-start script, Python examples, notebook, sample run
+├── docs/         # file formats, evaluation, Python API, paper reproduction
+├── tests/        # C++ checks (ctest)
+└── thirdparty/   # DBoW3 and srrg_hbst
+```
 
 ## Command-line tools
 The tools are built with CMake (`cmake -S . -B build && cmake --build build`). All parameters
@@ -178,16 +212,20 @@ Python), `examples/inspect_detection.py` (the matches of one detection) and the 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Citation
-If you use this code in your research or experimental work, please cite our paper (and leave a star):
+If you use this code in your research or experimental work, please cite our paper:
 
-```
+```bibtex
 @article{psv_lcd,
-title = {PSV-LCD: Point cloud Surface Variation based Loop Closure Detection},
-journal = {IFAC-PapersOnLine},
-note = {8th IFAC Conference on Sensing, Control and Automation Technologies for Agriculture AGRICONTROL 2025},
-year={2025}
-author = {Issouf Ouattara and Arto Visala},
-keywords = {loop closure detection, surface variation, LiDAR, point cloud, SLAM}
+  title = {{PSV-LCD}: Point cloud Surface Variation based Loop Closure Detection},
+  author = {Issouf Ouattara and Arto Visala},
+  journal = {IFAC-PapersOnLine},
+  note = {8th IFAC Conference on Sensing, Control and Automation Technologies for Agriculture AGRICONTROL 2025},
+  volume = {59},
+  number = {23},
+  pages = {156--161},
+  year = {2025},
+  doi = {10.1016/j.ifacol.2025.11.779},
+  keywords = {loop closure detection, surface variation, LiDAR, point cloud, SLAM}
 }
 ```
 
